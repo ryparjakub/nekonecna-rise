@@ -2391,35 +2391,28 @@
       "hint_unrest": "Nepokoje rostou na nezásobeném území, při přetížené správě a v dlouhé válce. Od 30 % (značka na pruhu) na mapě blikají červeně oblasti, které se odtrhnou; při 100 % se odtrhnou.",
       "level": "Úroveň {level}",
       "no_gold": "Nedostatek zlata",
-      "open": "Říše: výzkum a stav státu",
-      "researching": "Zkoumá se {name} {level}",
-      "start": "Zkoumat",
+      "open": "Výzkum",
       "supplied": "Zásobované území",
-      "time_left": "zbývá {time}",
-      "title": "Říše",
       "unrest": "Nepokoje",
-      "gdp": "HDP",
       "hint_economy": "Cílem je silné hospodářství. HDP je zlato, které stát vyprodukuje za minutu (práce, obchodní lodě, vlaky), bez kořisti a darů. Vyšší HDP posune stát do další éry, která trvale zvýší příjem i kapacitu správy.",
       "hint_war": "Útoky na jiné státy zvyšují válečnou únavu: menší příjem a víc nepokojů. Obsazování volného území a kmenů se nepočítá. Dlouhý mír přináší prosperitu a vyšší příjem.",
       "next_era": "Další: {name} při {gold}/min",
       "peace": "Mírová prosperita · příjem +{bonus} %",
-      "per_minute": "{gold}/min",
-      "rank": "{rank}. ekonomika z {total}",
       "weariness": "Válečná únava {value} % · příjem −{penalty} %",
       "risk_regions": "Na mapě červeně: oblasti, které se odtrhnou ({n}). Zásobte je městem, přístavem nebo továrnou.",
       "secession_in": "odtržení za ~{time}",
-      "show_risk": "Ukázat",
       "adds_unrest": "nepokoje {value} %/min",
       "admin_load": "{tiles} / {cap} polí",
       "administration": "Správa",
-      "calm": "Uklidnit −{value} %",
       "from_admin": "správa",
       "from_calm": "klid",
       "from_supply": "zásobování",
       "from_war": "válka",
       "hint_calm": "Zaplaťte několik minut HDP a nepokoje hned klesnou o {value} bodů. Jen to získá čas: růst zastaví zásobování a správa.",
-      "no_unrest": "nepokoje nezvyšuje",
-      "per_min": "{value} %/min"
+      "per_min": "{value} %/min",
+      "lens_hide": "Kliknutím skryjete šrafování nezásobeného území.",
+      "lens_show": "Kliknutím ukážete nezásobené území na mapě.",
+      "research": "Výzkum"
     },
     "research": {
       "administration": {
@@ -2456,9 +2449,13 @@
       }
     },
     "home": {
-      "play": "Hrát",
       "subtitle": "Nekonečná budovatelská strategie na mapě světa. Vybudujte hospodářsky silný stát: obchodujte, zkoumejte a posuňte se od Osady až do Zlatého věku. Válka se málokdy vyplatí.",
-      "title": "Nekonečná říše"
+      "title": "Nekonečná říše",
+      "continue": "Pokračovat",
+      "new_game": "Nová hra",
+      "custom_game": "Vlastní hra",
+      "settings": "Nastavení",
+      "help": "Nápověda"
     },
     "era": {
       "settlement": "Osada",

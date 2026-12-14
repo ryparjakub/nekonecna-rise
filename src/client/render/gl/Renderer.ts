@@ -1016,11 +1016,13 @@ export class GPURenderer {
     owner: number,
     sources: readonly SupplyDisk[],
     risks: readonly SupplyDisk[],
+    hatch: boolean,
   ): void {
     this.supplyCoveragePass.update(owner, sources, risks);
     this.territoryPass.setSupply(
       this.supplyCoveragePass.getCoverageTex(),
       owner,
+      hatch,
     );
   }
 

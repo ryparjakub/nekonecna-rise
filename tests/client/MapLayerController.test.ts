@@ -45,6 +45,8 @@ describe("MapLayerController", () => {
     const settings = new UserSettings();
     settings.setGraphicsOverrides({});
     settings.removeCached(MAP_LAYERS_KEY);
+    // The layers start off by default; these tests exercise them switched on.
+    settings.toggleMapLayers();
   });
 
   it("applies each layer's stored state once the images load", async () => {

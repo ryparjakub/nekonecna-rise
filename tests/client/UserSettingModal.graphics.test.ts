@@ -104,6 +104,8 @@ function resetGraphicsSettings() {
   settings.setGraphicsOverrides({});
   settings.setGraphicsPresets({});
   settings.removeCached(MAP_LAYERS_KEY);
+  // The layers start off by default; these tests exercise them switched on.
+  settings.toggleMapLayers();
 }
 
 describe("Graphics tab: advanced options in the graphics panel", () => {

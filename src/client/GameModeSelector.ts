@@ -27,10 +27,12 @@ import {
 import { OFFLINE_EDITION } from "./Edition";
 import { gamePortal } from "./GamePortal";
 import type { HostLobbyModal } from "./HostLobbyModal";
+import { icon, type EndlessIconName } from "./hud/EndlessIcons";
 import { showInGameAlert } from "./InGameModal";
 import type { JoinLobbyModal } from "./JoinLobbyModal";
 import { whenModalLoaded } from "./LazyModals";
 import { PublicLobbySocket } from "./LobbySocket";
+import { listLocalSaves, type LocalSave } from "./LocalSaves";
 import type { JoinLobbyEvent } from "./Main";
 import {
   PLAY_SCENARIO_EVENT,
@@ -324,6 +326,8 @@ export class GameModeSelector extends LitElement {
   // only stops it when a game actually starts (prestart/join), so it is still
   // listening during the whole lobby wait.
   @state() inLobby = false;
+  /** Nekonečná říše: poslední uložená pozice pro „Pokračovat“. */
+  @state() private latestSave: LocalSave | null = null;
   @state() joiningLobbyId: string | null = null;
   // Whether Main wants the feed open at all (false from game start until the
   // player is back at the menu). Kept apart from the socket's own state so a
@@ -443,6 +447,10 @@ export class GameModeSelector extends LitElement {
     document.addEventListener("join-lobby", this.onJoinLobby);
     document.addEventListener("leave-lobby", this.onLeaveLobby);
     document.addEventListener("menu-restored", this.onLeaveLobby);
+    if (OFFLINE_EDITION) {
+      void this.refreshLatestSave();
+      document.addEventListener("menu-restored", this.onMenuRestored);
+    }
     // Pick up the current value in case username-input validated before us.
     const usernameInput = document.querySelector(
       "username-input",
@@ -479,6 +487,7 @@ export class GameModeSelector extends LitElement {
     document.removeEventListener("join-lobby", this.onJoinLobby);
     document.removeEventListener("leave-lobby", this.onLeaveLobby);
     document.removeEventListener("menu-restored", this.onLeaveLobby);
+    document.removeEventListener("menu-restored", this.onMenuRestored);
     super.disconnectedCallback();
   }
 
@@ -620,28 +629,122 @@ export class GameModeSelector extends LitElement {
     );
   }
 
-  /** Nekonečná říše: úvodní karta místo veřejných lobby (Edition.ts). */
-  private renderEndlessHero() {
-    return html`<button
-      type="button"
-      data-endless-hero
-      @click=${this.openSinglePlayerModal}
-      class="group relative flex h-44 sm:h-full w-full flex-col items-center justify-center gap-4 overflow-hidden rounded-2xl border border-white/10 bg-[radial-gradient(circle_at_50%_35%,#1d3b5c,#0b1a2b_70%)] p-6 text-center transition hover:border-amber-300/50"
+  private onMenuRestored = () => void this.refreshLatestSave();
+
+  private async refreshLatestSave() {
+    try {
+      this.latestSave = (await listLocalSaves())[0] ?? null;
+    } catch (err) {
+      // Bez IndexedDB (soukromé okno apod.) prostě není co načíst.
+      console.warn("Saved games unavailable", err);
+      this.latestSave = null;
+    }
+  }
+
+  /**
+   * Nekonečná říše: hlavní menu jako v běžné hře. Žádné jméno, přihlášení,
+   * lobby ani týmy; „Nová hra“ rovnou spustí hru s výchozím nastavením.
+   */
+  private renderGameMenu() {
+    const save = this.latestSave;
+    const item = (
+      name: EndlessIconName,
+      label: string,
+      onClick: () => void,
+      primary = false,
+      sub?: string,
+    ) =>
+      html`<button
+        type="button"
+        @click=${onClick}
+        class="group flex w-full items-center gap-4 rounded-xl border px-5 py-3 text-left transition ${
+          primary
+            ? "border-amber-300/60 bg-amber-400 text-black hover:bg-amber-300"
+            : "border-white/10 bg-black/45 text-white hover:border-amber-300/50 hover:bg-black/60"
+        }"
+      >
+        ${icon(name, 26, primary ? "" : "text-amber-300")}
+        <span class="flex min-w-0 flex-col">
+          <span class="text-lg font-bold uppercase tracking-wider"
+            >${label}</span
+          >
+          ${
+            sub
+              ? html`<span
+                  class="truncate text-xs ${primary ? "text-black/70" : "text-white/60"}"
+                  >${sub}</span
+                >`
+              : nothing
+          }
+        </span>
+      </button>`;
+    return html`<div
+      data-endless-menu
+      class="mx-auto flex min-h-[70vh] w-full max-w-md flex-col items-center justify-center gap-6 px-4 py-8"
     >
       <img
         src=${assetUrl("images/GameLogo.svg")}
         alt=${translateText("endless.home.title")}
-        class="h-12 sm:h-16 w-auto max-w-full"
+        class="h-16 sm:h-20 w-auto max-w-full drop-shadow-lg"
       />
-      <p class="max-w-xl text-sm sm:text-base text-white/80">
+      <p class="text-center text-sm text-white/75">
         ${translateText("endless.home.subtitle")}
       </p>
-      <span
-        class="rounded-lg bg-amber-400 px-6 py-2 text-sm font-bold uppercase tracking-wider text-black transition group-hover:bg-amber-300"
-      >
-        ${translateText("endless.home.play")}
-      </span>
-    </button>`;
+      <nav class="flex w-full flex-col gap-3">
+        ${
+          save
+            ? item(
+                "resume",
+                translateText("endless.home.continue"),
+                () => this.resumeLatest(),
+                true,
+                `${save.name} · ${new Date(save.createdAt).toLocaleString()}`,
+              )
+            : nothing
+        }
+        ${item(
+          "play",
+          translateText("endless.home.new_game"),
+          this.startQuickGame,
+          !save,
+        )}
+        ${item(
+          "map",
+          translateText("endless.home.custom_game"),
+          this.openSinglePlayerModal,
+        )}
+        ${item("book", translateText("main.tutorial"), this.startTutorial)}
+        <div class="grid grid-cols-2 gap-3">
+          ${item("settings", translateText("endless.home.settings"), () =>
+            window.showPage?.("page-settings"),
+          )}
+          ${item("help", translateText("endless.home.help"), () =>
+            window.showPage?.("page-help"),
+          )}
+        </div>
+      </nav>
+    </div>`;
+  }
+
+  private startQuickGame = () => {
+    if (this.inLobby) return;
+    whenModalLoaded("single-player-modal", () => {
+      if (this.inLobby) return;
+      void (
+        document.querySelector("single-player-modal") as SinglePlayerModal
+      )?.startQuickGame();
+    });
+  };
+
+  private resumeLatest() {
+    const save = this.latestSave;
+    if (this.inLobby || save === null) return;
+    whenModalLoaded("single-player-modal", () => {
+      if (this.inLobby) return;
+      void (
+        document.querySelector("single-player-modal") as SinglePlayerModal
+      )?.resumeLocalSave(save.id);
+    });
   }
 
   private renderLobbiesUnavailable() {
@@ -716,6 +819,7 @@ export class GameModeSelector extends LitElement {
   }
 
   render() {
+    if (OFFLINE_EDITION) return this.renderGameMenu();
     const ffa = this.lobbies?.games?.["ffa"]?.[0];
     const teams = this.lobbies?.games?.["team"]?.[0];
     const special = this.lobbies?.games?.["special"]?.[0];
@@ -805,25 +909,23 @@ export class GameModeSelector extends LitElement {
           class="min-w-0 sm:col-start-1 sm:row-start-1 ${OFFLINE_EDITION ? "sm:col-span-2" : ""}"
         >
           ${
-            OFFLINE_EDITION
-              ? this.renderEndlessHero()
-              : ffa?.gameConfig
-                ? this.renderLobbyCard(ffa, getGameModeLabel(ffa.gameConfig))
-                : this.offlineForLobbies()
-                  ? this.renderLobbiesUnavailable()
-                  : this.lobbies === null
-                    ? html`<div
-                        class="flex items-center justify-center h-44 sm:h-full"
-                        role="status"
-                        aria-label=${translateText("common.loading")}
-                      >
-                        <span
-                          class="size-24 rounded-full border-[6px] border-blue-500/30 border-t-blue-500 animate-spin"
-                        ></span>
-                      </div>`
-                    : html`<div
-                        class="h-44 sm:h-full rounded-2xl bg-surface"
-                      ></div>`
+            ffa?.gameConfig
+              ? this.renderLobbyCard(ffa, getGameModeLabel(ffa.gameConfig))
+              : this.offlineForLobbies()
+                ? this.renderLobbiesUnavailable()
+                : this.lobbies === null
+                  ? html`<div
+                      class="flex items-center justify-center h-44 sm:h-full"
+                      role="status"
+                      aria-label=${translateText("common.loading")}
+                    >
+                      <span
+                        class="size-24 rounded-full border-[6px] border-blue-500/30 border-t-blue-500 animate-spin"
+                      ></span>
+                    </div>`
+                  : html`<div
+                      class="h-44 sm:h-full rounded-2xl bg-surface"
+                    ></div>`
           }
         </div>
 

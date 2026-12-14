@@ -26,7 +26,7 @@ export class PlayPage extends LitElement {
 
         <!-- Mobile: Fixed top bar -->
         <div
-          class="lg:hidden fixed left-0 right-0 top-[var(--top-ad-height,0px)] z-40 pt-[env(safe-area-inset-top)] bg-surface border-b border-white/10"
+          class="offline-hidden lg:hidden fixed left-0 right-0 top-[var(--top-ad-height,0px)] z-40 pt-[env(safe-area-inset-top)] bg-surface border-b border-white/10"
         >
           <div
             class="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center h-14 px-2 gap-2"
@@ -89,7 +89,7 @@ export class PlayPage extends LitElement {
         >
           <!-- Mobile: spacer for fixed top bar -->
           <div
-            class="lg:hidden h-[calc(env(safe-area-inset-top)+56px)] -mb-4"
+            class="offline-hidden lg:hidden h-[calc(env(safe-area-inset-top)+56px)] -mb-4"
           ></div>
 
           <!-- Jingle Jam (GOSH Charity), 1–14 Dec: full width above news and identity.
@@ -105,7 +105,7 @@ export class PlayPage extends LitElement {
 
             <!-- Identity row: username over the currently selected cosmetic background. -->
             <div
-              class="relative bg-surface border-y border-white/10 overflow-visible flex items-center sm:min-h-[60px] sm:compact:min-h-[45px] sm:flex-1 sm:z-20 sm:border-y-0 sm:rounded-xl"
+              class="offline-hidden relative bg-surface border-y border-white/10 overflow-visible flex items-center sm:min-h-[60px] sm:compact:min-h-[45px] sm:flex-1 sm:z-20 sm:border-y-0 sm:rounded-xl"
             >
               <!-- Selected skin/pattern fills the bubble like the player's territory in game. -->
               <cosmetic-background

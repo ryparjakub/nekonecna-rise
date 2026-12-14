@@ -32,6 +32,7 @@ uniform float uAltFillAlpha;       // alt-view translucent fill opacity
 uniform sampler2D uSupplyTex;      // RG8 — nekonečný režim: R = zásobeno, G = hrozí odtržení
 uniform uint uSupplyOwner;         // smallID místního hráče; 0 = nekreslit
 uniform float uSupplyPulse;        // 0–1, blikání ohrožených oblastí
+uniform int uSupplyHatch;          // 1 = šrafovat nezásobené území
 
 in vec2 vWorldPos;
 out vec4 fragColor;
@@ -143,7 +144,7 @@ void main() {
       int d = (tc.x + (int(uMapSize.y) - tc.y)) % 4;
       vec3 risk = d < 2 ? vec3(1.0, 0.1, 0.05) : vec3(0.5, 0.0, 0.0);
       color.rgb = mix(color.rgb, risk, 0.3 + 0.65 * uSupplyPulse);
-    } else if (supply.r < 0.5 && (tc.x + tc.y) % 7 < 2) {
+    } else if (uSupplyHatch == 1 && supply.r < 0.5 && (tc.x + tc.y) % 7 < 2) {
       color.rgb = mix(color.rgb, vec3(0.9, 0.12, 0.08), 0.65);
     }
   }

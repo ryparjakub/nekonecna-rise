@@ -61,6 +61,9 @@ export class TerritoryPass {
   private supplyTex: WebGLTexture | null = null;
   /** smallID hráče, jehož zásobování se kreslí; 0 = vypnuto. */
   private supplyOwner = 0;
+  /** Šrafovat nezásobené území (lupa zásobování); rizika blikají vždy. */
+  private supplyHatch = true;
+  private uSupplyHatch: WebGLUniformLocation;
   private uSupplyOwner: WebGLUniformLocation;
   private uSupplyPulse: WebGLUniformLocation;
 
@@ -204,6 +207,7 @@ export class TerritoryPass {
     gl.uniform1i(gl.getUniformLocation(this.program, "uSupplyTex"), 10);
     this.uSupplyOwner = gl.getUniformLocation(this.program, "uSupplyOwner")!;
     this.uSupplyPulse = gl.getUniformLocation(this.program, "uSupplyPulse")!;
+    this.uSupplyHatch = gl.getUniformLocation(this.program, "uSupplyHatch")!;
 
     this.vao = createMapQuad(gl, mapW, mapH);
 
@@ -425,9 +429,10 @@ export class TerritoryPass {
    * Nekonečný režim: textura zásobování a hráč, jehož území se podle ní
    * šrafuje (0 = nic nekreslit).
    */
-  setSupply(tex: WebGLTexture, owner: number): void {
+  setSupply(tex: WebGLTexture, owner: number, hatch: boolean): void {
     this.supplyTex = tex;
     this.supplyOwner = owner;
+    this.supplyHatch = hatch;
   }
 
   /** Affiliation palette (row 0 = border/relation colors) for the alt-view fill. */
@@ -470,6 +475,7 @@ export class TerritoryPass {
       this.uSupplyOwner,
       this.supplyTex !== null ? this.supplyOwner : 0,
     );
+    gl.uniform1i(this.uSupplyHatch, this.supplyHatch ? 1 : 0);
     // Ohrožené oblasti blikají: 0–1 s periodou 1,2 s.
     gl.uniform1f(
       this.uSupplyPulse,

@@ -86,6 +86,7 @@ export class MapRenderer {
     owner: number;
     sources: readonly SupplyDisk[];
     risks: readonly SupplyDisk[];
+    hatch: boolean;
   } | null = null;
 
   constructor(
@@ -140,8 +141,8 @@ export class MapRenderer {
     this.lastGpu = this.renderer.gpu;
     this.rendererStartedAt = performance.now();
     if (this.lastSupply) {
-      const { owner, sources, risks } = this.lastSupply;
-      this.renderer.updateSupply(owner, sources, risks);
+      const { owner, sources, risks, hatch } = this.lastSupply;
+      this.renderer.updateSupply(owner, sources, risks, hatch);
     }
 
     const rect = this.canvas.getBoundingClientRect();
@@ -368,9 +369,10 @@ export class MapRenderer {
     owner: number,
     sources: readonly SupplyDisk[],
     risks: readonly SupplyDisk[],
+    hatch: boolean,
   ): void {
-    this.lastSupply = { owner, sources, risks };
-    this.renderer?.updateSupply(owner, sources, risks);
+    this.lastSupply = { owner, sources, risks, hatch };
+    this.renderer?.updateSupply(owner, sources, risks, hatch);
   }
   applyDeadUnits(deadUnits: DeadUnitFx[]): void {
     this.renderer?.applyDeadUnits(deadUnits);

@@ -15,6 +15,7 @@ import { buildTerrainRowSpans } from "./render/frame/derive/TerrainRowSpans";
 import { uploadFrameData } from "./render/frame/Upload";
 // Type-only: a value import would pull GPURenderer and its `.glsl?raw` shader
 // imports into any non-Vite consumer (e.g. the Node perf harness).
+import { supplyLens } from "./hud/SupplyLens";
 import type { MapRenderer, PlayerStatic, SpawnCenter } from "./render/gl";
 import type { SupplyDisk } from "./render/gl/passes/SupplyCoveragePass";
 import {
@@ -322,13 +323,14 @@ export class WebGLFrameBuilder {
       }
       for (const risk of view.risks) risks.push(at(risk.tile, risk.radius));
     }
-    let key = String(owner);
+    const hatch = supplyLens.hatch;
+    let key = `${owner}${hatch ? "h" : ""}`;
     for (const d of sources) key += `|${d.x},${d.y},${d.radius}`;
     key += "#";
     for (const d of risks) key += `|${d.x},${d.y},${d.radius}`;
     if (key === this.supplyKey) return;
     this.supplyKey = key;
-    this.view.updateSupply(owner, sources, risks);
+    this.view.updateSupply(owner, sources, risks, hatch);
   }
 
   /**

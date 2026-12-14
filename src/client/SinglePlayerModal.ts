@@ -890,6 +890,20 @@ export class SinglePlayerModal extends BaseModal {
     await this.startGame();
   }
 
+  /** Nekonečná říše: „Nová hra“ z hlavního menu, výchozí nastavení bez modalu. */
+  public async startQuickGame(): Promise<void> {
+    void prewarmCosmetics();
+    this.resetOptions();
+    await this.loadNationCount();
+    await this.startGame();
+  }
+
+  /** Nekonečná říše: „Pokračovat“ z hlavního menu, uložená pozice v prohlížeči. */
+  public async resumeLocalSave(id: string): Promise<void> {
+    void prewarmCosmetics();
+    await this.startSavedGame(id, false);
+  }
+
   // Reset all transient form state to ensure clean slate
   private resetOptions(): void {
     // Belt and braces with the finally in startGame(): closing and reopening

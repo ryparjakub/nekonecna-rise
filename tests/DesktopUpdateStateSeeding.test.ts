@@ -19,6 +19,7 @@ import type {
   DesktopUpdateBridge,
   DesktopUpdateState,
 } from "../src/client/DesktopShell";
+import { OFFLINE_EDITION } from "../src/client/Edition";
 
 // Both consumers open a public-lobby WebSocket the moment they connect. jsdom
 // has no WebSocket worth talking to and this file is about the seed, not the
@@ -192,44 +193,56 @@ afterEach(() => {
 });
 
 describe("a consumer mounting AFTER the update state was published", () => {
-  it("gates every GameModeSelector entry point on a staged update", async () => {
-    publishBeforeAnyConsumerMounts(STAGED);
+  // Nekonečná říše: menu nemá tlačítka pro multiplayer (Edition.ts).
+  it.skipIf(OFFLINE_EDITION)(
+    "gates every GameModeSelector entry point on a staged update",
+    async () => {
+      publishBeforeAnyConsumerMounts(STAGED);
 
-    const selector = await mountSelector();
+      const selector = await mountSelector();
 
-    // No `desktop-update-state` event is dispatched anywhere below: the only
-    // one this document will ever see already fired, during the status bar's
-    // upgrade above. The seed is the sole path by which the selector can know.
-    expect(clickEveryButton(selector)).toBeGreaterThan(0);
+      // No `desktop-update-state` event is dispatched anywhere below: the only
+      // one this document will ever see already fired, during the status bar's
+      // upgrade above. The seed is the sole path by which the selector can know.
+      expect(clickEveryButton(selector)).toBeGreaterThan(0);
 
-    expect(joinOpen).not.toHaveBeenCalled();
-    expect(hostOpen).not.toHaveBeenCalled();
-    // Refusing silently would look like a broken button.
-    expect(wiggle).toHaveBeenCalled();
-  });
+      expect(joinOpen).not.toHaveBeenCalled();
+      expect(hostOpen).not.toHaveBeenCalled();
+      // Refusing silently would look like a broken button.
+      expect(wiggle).toHaveBeenCalled();
+    },
+  );
 
-  it("marks the selector's multiplayer buttons aria-disabled", async () => {
-    publishBeforeAnyConsumerMounts(STAGED);
+  // Nekonečná říše: menu nemá tlačítka pro multiplayer (Edition.ts).
+  it.skipIf(OFFLINE_EDITION)(
+    "marks the selector's multiplayer buttons aria-disabled",
+    async () => {
+      publishBeforeAnyConsumerMounts(STAGED);
 
-    const selector = await mountSelector();
+      const selector = await mountSelector();
 
-    expect(
-      selector.querySelectorAll('button[aria-disabled="true"]').length,
-    ).toBeGreaterThan(0);
-  });
+      expect(
+        selector.querySelectorAll('button[aria-disabled="true"]').length,
+      ).toBeGreaterThan(0);
+    },
+  );
 
-  it("still lets the selector through when the state published was healthy", async () => {
-    // The control. Without it, a selector that gated for some unrelated reason
-    // -- or never mounted at all -- would pass the assertions above.
-    publishBeforeAnyConsumerMounts(CURRENT);
+  // Nekonečná říše: menu nemá tlačítka pro multiplayer (Edition.ts).
+  it.skipIf(OFFLINE_EDITION)(
+    "still lets the selector through when the state published was healthy",
+    async () => {
+      // The control. Without it, a selector that gated for some unrelated reason
+      // -- or never mounted at all -- would pass the assertions above.
+      publishBeforeAnyConsumerMounts(CURRENT);
 
-    const selector = await mountSelector();
-    expect(clickEveryButton(selector)).toBeGreaterThan(0);
+      const selector = await mountSelector();
+      expect(clickEveryButton(selector)).toBeGreaterThan(0);
 
-    expect(joinOpen).toHaveBeenCalled();
-    expect(hostOpen).toHaveBeenCalled();
-    expect(wiggle).not.toHaveBeenCalled();
-  });
+      expect(joinOpen).toHaveBeenCalled();
+      expect(hostOpen).toHaveBeenCalled();
+      expect(wiggle).not.toHaveBeenCalled();
+    },
+  );
 
   it("gates DetailedGameViewModal's join() on a staged update", async () => {
     publishBeforeAnyConsumerMounts(STAGED);
