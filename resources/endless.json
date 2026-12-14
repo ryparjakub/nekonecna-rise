@@ -1,0 +1,156 @@
+{
+  "$comment": "Nekonečný režim: všechna čísla na jednom místě. Ladí se headless simulací (tests/sim/EndlessSim.ts), ne v prohlížeči. Vzdálenosti jsou v dlaždicích mapy Svět (2064×1032, 620 tis. pevniny); na jiných mapách se násobí odmocninou poměru pevniny (mapScale).",
+  "research": {
+    "effectExponent": 0.85,
+    "items": {
+      "conscription": {
+        "branch": "army",
+        "baseCost": 250000,
+        "costGrowth": 1.45,
+        "baseSeconds": 60,
+        "timeGrowth": 1.3,
+        "perLevel": 0.06
+      },
+      "drill": {
+        "branch": "army",
+        "baseCost": 250000,
+        "costGrowth": 1.45,
+        "baseSeconds": 60,
+        "timeGrowth": 1.3,
+        "perLevel": 0.06
+      },
+      "fortification": {
+        "branch": "defense",
+        "baseCost": 200000,
+        "costGrowth": 1.45,
+        "baseSeconds": 60,
+        "timeGrowth": 1.3,
+        "perLevel": 0.08
+      },
+      "territorialDefense": {
+        "branch": "defense",
+        "baseCost": 250000,
+        "costGrowth": 1.45,
+        "baseSeconds": 75,
+        "timeGrowth": 1.3,
+        "perLevel": 0.05
+      },
+      "logistics": {
+        "branch": "supply",
+        "baseCost": 200000,
+        "costGrowth": 1.45,
+        "baseSeconds": 60,
+        "timeGrowth": 1.3,
+        "perLevel": 0.1
+      },
+      "engineering": {
+        "branch": "supply",
+        "baseCost": 200000,
+        "costGrowth": 1.45,
+        "baseSeconds": 60,
+        "timeGrowth": 1.3,
+        "perLevel": 0.05
+      },
+      "taxation": {
+        "branch": "economy",
+        "baseCost": 150000,
+        "costGrowth": 1.5,
+        "baseSeconds": 45,
+        "timeGrowth": 1.3,
+        "perLevel": 0.06
+      },
+      "administration": {
+        "branch": "economy",
+        "baseCost": 200000,
+        "costGrowth": 1.45,
+        "baseSeconds": 60,
+        "timeGrowth": 1.3,
+        "perLevel": 0.12
+      }
+    },
+    "engineeringMinFactor": 0.4
+  },
+  "supply": {
+    "capitalRange": 90,
+    "cityRange": 55,
+    "cityRangePerLevel": 8,
+    "portRange": 40,
+    "factoryRange": 40,
+    "outOfSupplyAttackLoss": 1.5,
+    "outOfSupplyAttackSlow": 1.25,
+    "outOfSupplyDefense": 0.8,
+    "logisticsPenaltyCut": 0.06,
+    "minPenaltyShare": 0.25
+  },
+  "administration": {
+    "baseShareOfLand": 0.03,
+    "maxCityShareOfLand": 0.12,
+    "cityLevelsForHalf": 40,
+    "goldPenaltyPerOverextension": 0.5,
+    "attackLossPerOverextension": 0.5,
+    "attackSlowPerOverextension": 0.25,
+    "troopCapPenaltyPerOverextension": 0.5,
+    "maxPenaltyOverextension": 3
+  },
+  "unrest": {
+    "evalEveryTicks": 50,
+    "samples": 48,
+    "smoothing": 0.3,
+    "minTiles": 1500,
+    "growthUnsupplied": 1.2,
+    "growthOverextension": 1.5,
+    "calmBase": 0.3,
+    "calmPerTerritorialLevel": 0.04,
+    "calmPerAdministrationLevel": 0.04,
+    "goldPenaltyAtMax": 0.4,
+    "troopPenaltyAtMax": 0.3,
+    "secessionAt": 100,
+    "afterSecession": 35,
+    "secessionShare": 0.08,
+    "secessionSharePerOverextension": 0.05,
+    "secessionMaxShare": 0.3,
+    "secessionMinTiles": 150,
+    "secessionMaxShareOfLand": 0.07,
+    "rebelTroopShare": 1.2,
+    "rebelTroopTakeMultiplier": 3,
+    "rebelMaxTroopTake": 0.4,
+    "maxRegionsPerCrisis": 4,
+    "rebelResearchShare": 0.9,
+    "maxRebelStates": 40
+  },
+  "tribes": {
+    "respawnEveryTicks": 1800,
+    "maxPerWave": 3,
+    "minFreeLandShare": 0.02
+  },
+  "ai": {
+    "$comment": "Chování AI států. stateWarPercentPerTurn: šance v %, že v daném útočném tahu smí stát začít válku s jiným státem (jinak obsazuje jen kmeny a volné území a brání se); válkou unavený stát (únava ≥ war.aiMaxWearinessForWar) válku nezačne vůbec.",
+    "researchEveryTicks": 600,
+    "goldReserve": 1.5,
+    "stateWarPercentPerTurn": 4
+  },
+  "fortress": {
+    "defenseBonusPerLevel": 1.0,
+    "rangePerLevel": 5,
+    "maxLevel": 10
+  },
+  "economy": {
+    "$comment": "HDP = produkce zlata za minutu (práce + obchod + vlaky, bez kořisti a darů), klouzavý průměr. Éry rozvoje jsou hlavní cíl hry: eraThresholds jsou HDP pro éry 1–5 (Knížectví … Velmoc), každý další Zlatý věk chce goldenAgeGrowth× víc. Dosažená éra se neztrácí a dává trvalý bonus.",
+    "gdpSmoothingSeconds": 60,
+    "eraThresholds": [500000, 2500000, 8000000, 20000000, 45000000],
+    "goldenAgeGrowth": 1.8,
+    "goldBonusPerEra": 0.05,
+    "adminBonusPerEra": 0.04
+  },
+  "war": {
+    "$comment": "Válečná únava roste, dokud stát útočí na jiné státy (kmeny a volné území se nepočítají), a brzdí příjem i klid v zemi. Mírová prosperita roste v míru (ani útok, ani napadení) a přidává k příjmu.",
+    "wearinessPerEval": 4,
+    "wearinessDecayPerEval": 1,
+    "goldPenaltyAtMax": 0.5,
+    "unrestPerEvalAtMax": 1.2,
+    "peaceRampSeconds": 300,
+    "peaceDropSeconds": 30,
+    "peaceGoldBonus": 0.25,
+    "aiMaxWearinessForWar": 15
+  }
+}

@@ -1,0 +1,85 @@
+// Nekonečný režim (endless): typy sdílené enginem a klientem.
+// Pravidla a čísla jsou v engine-lib/configuration/EndlessRules.ts a
+// resources/endless.json.
+
+/** Výzkumy v pořadí, ve kterém je ukazuje UI (dva v každé větvi). */
+export const RESEARCH_IDS = [
+  "conscription",
+  "drill",
+  "fortification",
+  "territorialDefense",
+  "logistics",
+  "engineering",
+  "taxation",
+  "administration",
+] as const;
+
+export type ResearchId = (typeof RESEARCH_IDS)[number];
+
+export const RESEARCH_BRANCHES = [
+  "army",
+  "defense",
+  "supply",
+  "economy",
+] as const;
+
+export type ResearchBranch = (typeof RESEARCH_BRANCHES)[number];
+
+/** Úrovně výzkumu; chybějící výzkum má úroveň 0. */
+export type ResearchLevels = Readonly<Partial<Record<ResearchId, number>>>;
+
+/** Právě běžící výzkum. */
+export interface ActiveResearch {
+  id: ResearchId;
+  startTick: number;
+  endTick: number;
+}
+
+/**
+ * Co klient ví o stavu státu v nekonečném režimu. Engine posílá nový objekt
+ * jen při změně (PlayerUpdate.endless se porovnává referencí).
+ */
+export interface EndlessPlayerView {
+  research: ResearchLevels;
+  active: ActiveResearch | null;
+  /** Nepokoje 0–100; na secessionAt se část státu odtrhne. */
+  unrest: number;
+  /** Odhad podílu území v dosahu zásobování, 0–1. */
+  supplied: number;
+  /** O kolik stát přesahuje kapacitu správy (0 = v pořádku, 0,5 = o 50 %). */
+  overextension: number;
+  /** HDP: produkce zlata za minutu (práce, obchod, vlaky), klouzavý průměr. */
+  gdp: number;
+  /** Nejvyšší dosažená éra rozvoje (0 = počáteční). */
+  era: number;
+  /** Válečná únava 0–100: útoky na jiné státy brzdí hospodářství. */
+  weariness: number;
+  /** Mírová prosperita 0–1: bonus k příjmu za dlouhý mír. */
+  peace: number;
+}
+
+/**
+ * Pojmenované éry rozvoje v pořadí (0 = počáteční). Po poslední přichází
+ * Zlatý věk 1, 2, … bez konce (klíč golden_age s číslem).
+ */
+export const ERA_KEYS = [
+  "settlement",
+  "principality",
+  "kingdom",
+  "realm",
+  "empire",
+  "great_power",
+] as const;
+
+/** Klíč názvu éry a pořadí Zlatého věku (0, není-li to Zlatý věk). */
+export function eraKey(era: number): { key: string; goldenAge: number } {
+  const last = ERA_KEYS.length - 1;
+  if (era <= last) return { key: ERA_KEYS[Math.max(0, era)], goldenAge: 0 };
+  return { key: "golden_age", goldenAge: era - last };
+}
+
+export function isResearchId(v: unknown): v is ResearchId {
+  return (
+    typeof v === "string" && (RESEARCH_IDS as readonly string[]).includes(v)
+  );
+}

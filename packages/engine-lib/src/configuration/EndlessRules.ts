@@ -1,0 +1,275 @@
+// Pravidla nekonečného režimu: výzkum, zásobování, správa a nepokoje.
+// Všechna čísla jsou v resources/endless.json; tady jsou jen vzorce, které
+// běží v enginu i v klientovi (proto čtou jen PlayerLike).
+
+import {
+  RESEARCH_IDS,
+  ResearchBranch,
+  ResearchId,
+} from "@openfront/engine-api/game/Endless";
+import { UnitType } from "@openfront/engine-api/game/GameTypes";
+import { PlayerLike } from "@openfront/engine-api/game/ReadViews";
+import endlessData from "resources/endless.json";
+import { pow } from "../DetMath";
+
+interface ResearchItemData {
+  branch: ResearchBranch;
+  baseCost: number;
+  costGrowth: number;
+  baseSeconds: number;
+  timeGrowth: number;
+  perLevel: number;
+}
+
+/** Čísla z resources/endless.json s typy. */
+export const ENDLESS = endlessData as typeof endlessData & {
+  research: { items: Record<ResearchId, ResearchItemData> };
+};
+
+const TICKS_PER_SECOND = 10;
+/** Pevnina mapy Svět, ke které se vztahují vzdálenosti v endless.json. */
+const REFERENCE_LAND_TILES = 620_903;
+
+export function researchItem(id: ResearchId): ResearchItemData {
+  return ENDLESS.research.items[id];
+}
+
+/** Úroveň výzkumu přepočtená na účinek: každá další úroveň přidá o něco méně. */
+export function effectiveLevel(level: number): number {
+  if (level <= 0) return 0;
+  return pow(level, ENDLESS.research.effectExponent);
+}
+
+/** Bonus výzkumu jako podíl (0,06 = +6 %). */
+export function researchBonus(player: PlayerLike, id: ResearchId): number {
+  return researchItem(id).perLevel * effectiveLevel(player.researchLevel(id));
+}
+
+/** Cena další úrovně (z `level` na `level + 1`) ve zlatě. */
+export function researchCost(id: ResearchId, level: number): bigint {
+  const it = researchItem(id);
+  return BigInt(Math.round(it.baseCost * pow(it.costGrowth, level)));
+}
+
+/** Doba výzkumu další úrovně v tikách. */
+export function researchTicks(id: ResearchId, level: number): number {
+  const it = researchItem(id);
+  return Math.round(
+    it.baseSeconds * pow(it.timeGrowth, level) * TICKS_PER_SECOND,
+  );
+}
+
+/** Součet úrovní všech výzkumů (pro přehledy a AI). */
+export function totalResearch(player: PlayerLike): number {
+  let sum = 0;
+  for (const id of RESEARCH_IDS) sum += player.researchLevel(id);
+  return sum;
+}
+
+/** Násobič vzdáleností podle velikosti mapy (Svět = 1). */
+export function mapScale(numLandTiles: number): number {
+  return Math.sqrt(Math.max(1, numLandTiles) / REFERENCE_LAND_TILES);
+}
+
+/** Dosahy zásobování zdrojů hráče v dlaždicích. */
+export interface SupplyRanges {
+  capital: number;
+  city: (level: number) => number;
+  port: number;
+  factory: number;
+  /** Největší možný dosah (pro prohledávání okolí). */
+  max: number;
+}
+
+export function supplyRanges(
+  player: PlayerLike,
+  numLandTiles: number,
+): SupplyRanges {
+  const s = ENDLESS.supply;
+  const k = mapScale(numLandTiles) * (1 + researchBonus(player, "logistics"));
+  const cityMaxLevel = 10;
+  return {
+    capital: s.capitalRange * k,
+    city: (level: number) =>
+      (s.cityRange + s.cityRangePerLevel * (Math.max(1, level) - 1)) * k,
+    port: s.portRange * k,
+    factory: s.factoryRange * k,
+    max:
+      Math.max(
+        s.capitalRange,
+        s.cityRange + s.cityRangePerLevel * (cityMaxLevel - 1),
+        s.portRange,
+        s.factoryRange,
+      ) * k,
+  };
+}
+
+/** Jakou část postihu za boj mimo zásobování logistika ještě nechá (0–1). */
+export function supplyPenaltyShare(player: PlayerLike): number {
+  const s = ENDLESS.supply;
+  return Math.max(
+    s.minPenaltyShare,
+    1 -
+      s.logisticsPenaltyCut * effectiveLevel(player.researchLevel("logistics")),
+  );
+}
+
+/**
+ * Kapacita správy: kolik dlaždic stát udrží bez přetížení. Úrovně měst
+ * přidávají se sytícím se účinkem (nejvýš maxCityShareOfLand pevniny),
+ * takže dobývání ani hromadění měst kapacitu neroztáhne donekonečna;
+ * trvale ji zvedá výzkum Správa.
+ */
+export function adminCapacity(
+  player: PlayerLike,
+  numLandTiles: number,
+): number {
+  const a = ENDLESS.administration;
+  const cityLevels = player
+    .units(UnitType.City)
+    .filter((u) => !u.isUnderConstruction())
+    .reduce((sum, u) => sum + u.level(), 0);
+  const cityShare =
+    (a.maxCityShareOfLand * cityLevels) / (cityLevels + a.cityLevelsForHalf);
+  const base = numLandTiles * (a.baseShareOfLand + cityShare);
+  return (
+    base *
+    (1 + researchBonus(player, "administration")) *
+    (1 + ENDLESS.economy.adminBonusPerEra * player.era())
+  );
+}
+
+/** Násobič stropu armády přetíženého státu (1 = bez postihu). */
+export function overextensionTroopFactor(overext: number): number {
+  const a = ENDLESS.administration;
+  const o = Math.min(Math.max(0, overext), a.maxPenaltyOverextension);
+  return 1 / (1 + a.troopCapPenaltyPerOverextension * o);
+}
+
+/**
+ * Násobiče ztrát a zpomalení útoku přetíženého státu (1 = bez postihu):
+ * velká říše dobývá dráž, než si nové území zorganizuje.
+ */
+export function overextensionAttackPenalty(overext: number): {
+  loss: number;
+  slow: number;
+} {
+  const a = ENDLESS.administration;
+  const o = Math.min(Math.max(0, overext), a.maxPenaltyOverextension);
+  return {
+    loss: 1 + a.attackLossPerOverextension * o,
+    slow: 1 + a.attackSlowPerOverextension * o,
+  };
+}
+
+/** Přetížení správy: 0 = v kapacitě, 0,5 = stát je o polovinu větší. */
+export function overextension(
+  player: PlayerLike,
+  numLandTiles: number,
+): number {
+  const cap = adminCapacity(player, numLandTiles);
+  if (cap <= 0) return 0;
+  return Math.max(0, player.numTilesOwned() / cap - 1);
+}
+
+/** Násobič příjmu zlata podle nepokojů. */
+export function unrestGoldFactor(unrest: number): number {
+  return 1 - ENDLESS.unrest.goldPenaltyAtMax * clamp01(unrest / 100);
+}
+
+/** Násobič přírůstku vojáků podle nepokojů. */
+export function unrestTroopFactor(unrest: number): number {
+  return 1 - ENDLESS.unrest.troopPenaltyAtMax * clamp01(unrest / 100);
+}
+
+/** Síla obranného postu (pevnosti) dané úrovně proti základní 5×. */
+export function fortressDefenseBonus(
+  baseBonus: number,
+  level: number,
+  player: PlayerLike | null,
+): number {
+  const f = ENDLESS.fortress;
+  const lvl = Math.min(Math.max(1, level), f.maxLevel);
+  const research = player === null ? 0 : researchBonus(player, "fortification");
+  return (baseBonus + f.defenseBonusPerLevel * (lvl - 1)) * (1 + research);
+}
+
+/** Dosah obranného postu (pevnosti) dané úrovně. */
+export function fortressRange(
+  baseRange: number,
+  level: number,
+  player: PlayerLike | null,
+): number {
+  const f = ENDLESS.fortress;
+  const lvl = Math.min(Math.max(1, level), f.maxLevel);
+  // Výzkum dosah zvětšuje jen poloviční měrou a nejvýš na trojnásobek,
+  // aby šlo okolí prohledávat s pevnou horní mezí (maxFortressRange).
+  const research =
+    player === null
+      ? 0
+      : Math.min(2, researchBonus(player, "fortification") / 2);
+  return (baseRange + f.rangePerLevel * (lvl - 1)) * (1 + research);
+}
+
+/** Největší dosah pevnosti (pro prohledávání okolí). */
+export function maxFortressRange(baseRange: number): number {
+  const f = ENDLESS.fortress;
+  return (baseRange + f.rangePerLevel * (f.maxLevel - 1)) * 3;
+}
+
+/** Násobič ceny staveb podle výzkumu Ženisté. */
+export function engineeringFactor(player: PlayerLike): number {
+  return Math.max(
+    ENDLESS.research.engineeringMinFactor,
+    1 - researchBonus(player, "engineering"),
+  );
+}
+
+function clamp01(v: number): number {
+  return v < 0 ? 0 : v > 1 ? 1 : v;
+}
+
+/** HDP potřebné pro vstup do éry `era` (≥ 1); éra 0 je počáteční. */
+export function eraThreshold(era: number): number {
+  const e = ENDLESS.economy;
+  const t = e.eraThresholds;
+  if (era <= 0) return 0;
+  if (era <= t.length) return t[era - 1];
+  return t[t.length - 1] * pow(e.goldenAgeGrowth, era - t.length);
+}
+
+/** Nejvyšší éra, na kterou dané HDP stačí. */
+export function eraForGdp(gdp: number): number {
+  let era = 0;
+  while (gdp >= eraThreshold(era + 1)) era++;
+  return era;
+}
+
+/** Násobič příjmu za dosažené éry rozvoje. */
+export function eraGoldFactor(player: PlayerLike): number {
+  return 1 + ENDLESS.economy.goldBonusPerEra * player.era();
+}
+
+/** Násobič příjmu podle války a míru: únava ubírá, mírová prosperita přidává. */
+export function warGoldFactor(player: PlayerLike): number {
+  const w = ENDLESS.war;
+  return (
+    (1 - w.goldPenaltyAtMax * clamp01(player.warWeariness() / 100)) *
+    (1 + w.peaceGoldBonus * clamp01(player.peace()))
+  );
+}
+
+/**
+ * Hospodářská výkonnost státu: násobič celého příjmu (práce, obchod, vlaky).
+ * Éry a mírová prosperita ho zvyšují; válečná únava, nepokoje a přetížení
+ * správy snižují. Dobyvatel tak ztrácí i na obchodu, nejen na daních.
+ */
+export function economyFactor(player: PlayerLike): number {
+  const a = ENDLESS.administration;
+  return (
+    (eraGoldFactor(player) *
+      warGoldFactor(player) *
+      unrestGoldFactor(player.unrest())) /
+    (1 + a.goldPenaltyPerOverextension * Math.max(0, player.overextension()))
+  );
+}
