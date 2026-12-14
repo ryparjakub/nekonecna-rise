@@ -1,1 +1,0 @@
-import{Ws as e,ko as t,to as n,ya as r}from"./index-TXiCjxtU.js";async function i(){if(!await n())return{kind:`signed_out`};let t=await e();return t===!1?{kind:`unknown`}:await a(t)?{kind:`signed_in`,me:t}:{kind:`signed_out`}}async function a(e){return r(e.user)?!0:t.isOnGamePortal()&&await t.getUserProfile()!==null}export{i as n,a as t};
