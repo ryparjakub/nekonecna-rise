@@ -57,6 +57,12 @@ export class TerritoryPass {
   private defenseCoverageTex: WebGLTexture | null = null;
   private borderTex: WebGLTexture | null = null;
   private affiliationTex: WebGLTexture | null = null;
+  /** Nekonečný režim: zásobování místního hráče (RG8), viz SupplyCoveragePass. */
+  private supplyTex: WebGLTexture | null = null;
+  /** smallID hráče, jehož zásobování se kreslí; 0 = vypnuto. */
+  private supplyOwner = 0;
+  private uSupplyOwner: WebGLUniformLocation;
+  private uSupplyPulse: WebGLUniformLocation;
 
   private altView = false;
 
@@ -195,6 +201,9 @@ export class TerritoryPass {
     gl.uniform1i(gl.getUniformLocation(this.program, "uDefenseCoverageTex"), 7);
     gl.uniform1i(gl.getUniformLocation(this.program, "uBorderTex"), 8);
     gl.uniform1i(gl.getUniformLocation(this.program, "uAffiliation"), 9);
+    gl.uniform1i(gl.getUniformLocation(this.program, "uSupplyTex"), 10);
+    this.uSupplyOwner = gl.getUniformLocation(this.program, "uSupplyOwner")!;
+    this.uSupplyPulse = gl.getUniformLocation(this.program, "uSupplyPulse")!;
 
     this.vao = createMapQuad(gl, mapW, mapH);
 
@@ -412,6 +421,15 @@ export class TerritoryPass {
     this.borderTex = tex;
   }
 
+  /**
+   * Nekonečný režim: textura zásobování a hráč, jehož území se podle ní
+   * šrafuje (0 = nic nekreslit).
+   */
+  setSupply(tex: WebGLTexture, owner: number): void {
+    this.supplyTex = tex;
+    this.supplyOwner = owner;
+  }
+
   /** Affiliation palette (row 0 = border/relation colors) for the alt-view fill. */
   setAffiliationTex(tex: WebGLTexture): void {
     this.affiliationTex = tex;
@@ -448,6 +466,15 @@ export class TerritoryPass {
     gl.uniform1f(this.uSaturation, mo.territorySaturation);
     gl.uniform1f(this.uTerritoryAlpha, mo.territoryAlpha);
     gl.uniform1f(this.uAltFillAlpha, this.settings.altView.fillAlpha);
+    gl.uniform1ui(
+      this.uSupplyOwner,
+      this.supplyTex !== null ? this.supplyOwner : 0,
+    );
+    // Ohrožené oblasti blikají: 0–1 s periodou 1,2 s.
+    gl.uniform1f(
+      this.uSupplyPulse,
+      0.5 + 0.5 * Math.sin((performance.now() / 1200) * 2 * Math.PI),
+    );
 
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.tileTex);
@@ -474,6 +501,10 @@ export class TerritoryPass {
     if (this.affiliationTex) {
       gl.activeTexture(gl.TEXTURE9);
       gl.bindTexture(gl.TEXTURE_2D, this.affiliationTex);
+    }
+    if (this.supplyTex) {
+      gl.activeTexture(gl.TEXTURE10);
+      gl.bindTexture(gl.TEXTURE_2D, this.supplyTex);
     }
 
     gl.bindVertexArray(this.vao);

@@ -52,7 +52,8 @@ export type Intent =
   | SetLobbyScenarioIntent
   | CrowdControlIntent
   | SetLobbyMapIntent
-  | ResearchIntent;
+  | ResearchIntent
+  | CalmUnrestIntent;
 
 export type AttackIntent = z.infer<typeof AttackIntentSchema>;
 export type CancelAttackIntent = z.infer<typeof CancelAttackIntentSchema>;
@@ -94,6 +95,7 @@ export type SetLobbyScenarioIntent = z.infer<
 >;
 export type CrowdControlIntent = z.infer<typeof CrowdControlIntentSchema>;
 export type ResearchIntent = z.infer<typeof ResearchIntentSchema>;
+export type CalmUnrestIntent = z.infer<typeof CalmUnrestIntentSchema>;
 export type SetLobbyMapIntent = z.infer<typeof SetLobbyMapIntentSchema>;
 
 export type Turn = z.infer<typeof TurnSchema>;
@@ -547,6 +549,11 @@ export const ResearchIntentSchema = z.object({
   research: z.enum(RESEARCH_IDS),
 });
 
+// Nekonečný režim: zaplatit za uklidnění nepokojů.
+export const CalmUnrestIntentSchema = z.object({
+  type: z.literal("calm_unrest"),
+});
+
 export const CancelAttackIntentSchema = z.object({
   type: z.literal("cancel_attack"),
   attackID: z.string(),
@@ -764,6 +771,7 @@ export const IntentSchema = z.compile(
     CrowdControlIntentSchema,
     SetLobbyMapIntentSchema,
     ResearchIntentSchema,
+    CalmUnrestIntentSchema,
   ]),
 );
 

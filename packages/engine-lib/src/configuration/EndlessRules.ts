@@ -273,3 +273,54 @@ export function economyFactor(player: PlayerLike): number {
     (1 + a.goldPenaltyPerOverextension * Math.max(0, player.overextension()))
   );
 }
+
+/** Kolikrát za minutu engine vyhodnocuje nepokoje. */
+export const UNREST_EVALS_PER_MINUTE =
+  (60 * TICKS_PER_SECOND) / ENDLESS.unrest.evalEveryTicks;
+
+/**
+ * Z čeho se skládá změna nepokojů za jedno vyhodnocení: růst z nezásobeného
+ * území, z přetížené správy a z války, pokles díky klidu (výzkum Územní
+ * obrany a Správy). Malý stát (pod unrest.minTiles) se kvůli zásobování ani
+ * správě nebouří. Engine i panel Říše počítají totéž.
+ */
+export interface UnrestRates {
+  unsupplied: number;
+  overextension: number;
+  war: number;
+  calm: number;
+  total: number;
+}
+
+export function unrestRates(
+  player: PlayerLike,
+  supplied: number,
+  overext: number,
+): UnrestRates {
+  const u = ENDLESS.unrest;
+  const calm =
+    u.calmBase +
+    u.calmPerTerritorialLevel *
+      effectiveLevel(player.researchLevel("territorialDefense")) +
+    u.calmPerAdministrationLevel *
+      effectiveLevel(player.researchLevel("administration"));
+  const big = player.numTilesOwned() >= u.minTiles;
+  const unsupplied = big ? u.growthUnsupplied * (1 - supplied) : 0;
+  const over = big ? u.growthOverextension * overext : 0;
+  const war = (ENDLESS.war.unrestPerEvalAtMax * player.warWeariness()) / 100;
+  let total = -calm;
+  if (big) total += unsupplied + over;
+  total += war;
+  return { unsupplied, overextension: over, war, calm, total };
+}
+
+/**
+ * Cena akce „Uklidnit nepokoje“: několik minut HDP, nejméně minCost.
+ * Bohatý stát tak platí víc a z pokladny se nedá žít donekonečna.
+ */
+export function calmUnrestCost(gdpPerMinute: number): bigint {
+  const c = ENDLESS.unrest.calmAction;
+  return BigInt(
+    Math.round(Math.max(c.minCost, c.gdpMinutes * Math.max(0, gdpPerMinute))),
+  );
+}

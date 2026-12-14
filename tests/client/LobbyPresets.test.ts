@@ -994,7 +994,8 @@ describe("HostLobbyModal preset integration", () => {
     await targetModal.importPresetConfig(exported);
 
     expect(targetModal.selectedMap).toBe(GameMapType.Europe);
-    expect(targetModal.gameMode).toBe(GameMode.Team);
+    // Nekonečná říše nemá týmy: předvolba s týmy se načte jako FFA.
+    expect(targetModal.gameMode).toBe(GameMode.FFA);
     expect(targetModal.selectedDifficulty).toBe(Difficulty.Hard);
     expect(targetModal.teamCount).toBe(4);
     expect(targetModal.bots).toBe(25);

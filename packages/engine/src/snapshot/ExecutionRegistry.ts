@@ -5,6 +5,7 @@ import { AllianceRequestExecutionSnapshot } from "../execution/alliance/Alliance
 import { BreakAllianceExecutionSnapshot } from "../execution/alliance/BreakAllianceExecution";
 import { AttackExecutionSnapshot } from "../execution/AttackExecution";
 import { BoatRetreatExecutionSnapshot } from "../execution/BoatRetreatExecution";
+import { CalmUnrestExecutionSnapshot } from "../execution/CalmUnrestExecution";
 import { CityExecutionSnapshot } from "../execution/CityExecution";
 import { ConstructionExecutionSnapshot } from "../execution/ConstructionExecution";
 import { CrowdControlExecutionSnapshot } from "../execution/CrowdControlExecution";
@@ -88,6 +89,7 @@ export const EXECUTION_SNAPSHOT_TYPES = [
   QuickChatExecutionSnapshot,
   RecomputeRailClusterExecutionSnapshot,
   ResearchExecutionSnapshot,
+  CalmUnrestExecutionSnapshot,
   RetreatExecutionSnapshot,
   SAMLauncherExecutionSnapshot,
   SAMMissileExecutionSnapshot,

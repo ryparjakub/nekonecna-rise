@@ -98,6 +98,9 @@ export class SendResearchIntentEvent implements GameEvent {
   constructor(public readonly research: ResearchId) {}
 }
 
+/** Nekonečný režim: zaplatit za uklidnění nepokojů. */
+export class SendCalmUnrestIntentEvent implements GameEvent {}
+
 export class SendAllianceRejectIntentEvent implements GameEvent {
   constructor(public readonly requestor: PlayerView) {}
 }
@@ -348,6 +351,9 @@ export class Transport {
     this.subscribe(SendAttackIntentEvent, (e) => this.onSendAttackIntent(e));
     this.subscribe(SendUpgradeStructureIntentEvent, (e) =>
       this.onSendUpgradeStructureIntent(e),
+    );
+    this.subscribe(SendCalmUnrestIntentEvent, () =>
+      this.sendIntent({ type: "calm_unrest" }),
     );
     this.subscribe(SendResearchIntentEvent, (e) =>
       this.sendIntent({ type: "research", research: e.research }),

@@ -189,6 +189,7 @@ function createGlStub() {
       unitsSeen += units.size;
     },
     updateStructures: noop("updateStructures"),
+    updateSupply: noop("updateSupply"),
     applyDeadUnits: noop("applyDeadUnits"),
     applyConquestEvents: noop("applyConquestEvents"),
     applyBonusEvents: noop("applyBonusEvents"),

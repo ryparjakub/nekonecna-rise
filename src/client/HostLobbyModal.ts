@@ -2301,8 +2301,9 @@ export class HostLobbyModal extends BaseModal {
     this.selectedMap = this.useRandomMap ? getRandomMapType() : config.gameMap;
     this.compactMap = config.compactMap ?? false;
     this.selectedDifficulty = config.difficulty;
-    this.gameMode = config.gameMode;
-    this.lobbyGameMode = config.gameMode;
+    // Týmy hra nemá: i starší předvolba s týmy se načte jako každý sám za sebe.
+    this.gameMode = GameMode.FFA;
+    this.lobbyGameMode = GameMode.FFA;
     this.teamCount = config.teamCount;
     this.bots = config.bots;
     const isTeam = config.gameMode === GameMode.Team;

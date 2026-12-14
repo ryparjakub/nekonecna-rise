@@ -5,13 +5,16 @@ import {
   UnitType,
 } from "@openfront/engine-api/game/GameTypes";
 import {
+  calmUnrestCost,
   ENDLESS,
   eraForGdp,
   eraThreshold,
   researchCost,
   researchTicks,
+  unrestRates,
 } from "@openfront/engine-lib/configuration/EndlessRules";
 import { AttackExecution } from "@openfront/engine/execution/AttackExecution";
+import { CalmUnrestExecution } from "@openfront/engine/execution/CalmUnrestExecution";
 import { EndlessExecution } from "@openfront/engine/execution/EndlessExecution";
 import { ResearchExecution } from "@openfront/engine/execution/ResearchExecution";
 import { SpawnExecution } from "@openfront/engine/execution/SpawnExecution";
@@ -187,6 +190,35 @@ describe("Nekonečný režim", () => {
       {},
     );
     expect(normal.player.canUpgradeUnit(p2)).toBe(false);
+  });
+
+  test("uklidnění nepokojů stojí zlato a sníží nepokoje", async () => {
+    const { game, player } = await endlessGame();
+    player.setUnrest(60);
+    const cost = calmUnrestCost(player.gdp());
+    player.addGold(cost - player.gold());
+    game.addExecution(new CalmUnrestExecution(player));
+    executeTicks(game, 1);
+    expect(player.gold()).toBeLessThan(cost / 2n);
+    expect(player.unrest()).toBeLessThanOrEqual(
+      60 - ENDLESS.unrest.calmAction.amount + 1,
+    );
+
+    // Bez peněz se nic nestane.
+    const before = player.unrest();
+    game.addExecution(new CalmUnrestExecution(player));
+    executeTicks(game, 1);
+    expect(player.unrest()).toBeGreaterThanOrEqual(before - 1);
+  });
+
+  test("rozpad nepokojů odpovídá změně v enginu", async () => {
+    const { player } = await endlessGame();
+    player.setResearchLevel("administration", 3);
+    const r = unrestRates(player, 0.5, 0.2);
+    expect(r.total).toBeCloseTo(
+      r.unsupplied + r.overextension + r.war - r.calm,
+    );
+    expect(r.calm).toBeGreaterThan(ENDLESS.unrest.calmBase);
   });
 
   test("jaderné zbraně jsou drahé a vodíková bomba vypnutá", async () => {

@@ -988,7 +988,8 @@ export class SinglePlayerModal extends BaseModal {
     this.selectedMap = this.useRandomMap ? getRandomMapType() : config.gameMap;
     this.compactMap = config.compactMap ?? false;
     this.selectedDifficulty = config.difficulty;
-    this.gameMode = config.gameMode;
+    // Týmy hra nemá: i starší předvolba s týmy se načte jako každý sám za sebe.
+    this.gameMode = GameMode.FFA;
     this.teamCount = config.teamCount;
     this.bots = config.bots;
     this.infiniteGold = config.infiniteGold ?? false;

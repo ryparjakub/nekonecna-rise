@@ -31,6 +31,7 @@ import type {
   UnitState,
 } from "../types";
 import type { SpawnCenter } from "./passes/SpawnOverlayPass";
+import type { SupplyDisk } from "./passes/SupplyCoveragePass";
 import type { AttackTroopLabel } from "./passes/WorldTextPass";
 import { type GpuInfo, GPURenderer } from "./Renderer";
 import type { RenderSettings } from "./RenderSettings";
@@ -81,6 +82,11 @@ export class MapRenderer {
   private rendererStartedAt = 0;
   // Kept past a loss, when there is no renderer to ask.
   private lastGpu: GpuInfo | null = null;
+  private lastSupply: {
+    owner: number;
+    sources: readonly SupplyDisk[];
+    risks: readonly SupplyDisk[];
+  } | null = null;
 
   constructor(
     private canvas: HTMLCanvasElement,
@@ -133,6 +139,10 @@ export class MapRenderer {
 
     this.lastGpu = this.renderer.gpu;
     this.rendererStartedAt = performance.now();
+    if (this.lastSupply) {
+      const { owner, sources, risks } = this.lastSupply;
+      this.renderer.updateSupply(owner, sources, risks);
+    }
 
     const rect = this.canvas.getBoundingClientRect();
     if (rect.width > 0) this.renderer.resize(rect.width, rect.height);
@@ -352,6 +362,15 @@ export class MapRenderer {
   }
   updateStructures(units: Map<number, UnitState>): void {
     this.renderer?.updateStructures(units);
+  }
+  /** Nekonečný režim: zásobování místního hráče (přežije obnovu kontextu). */
+  updateSupply(
+    owner: number,
+    sources: readonly SupplyDisk[],
+    risks: readonly SupplyDisk[],
+  ): void {
+    this.lastSupply = { owner, sources, risks };
+    this.renderer?.updateSupply(owner, sources, risks);
   }
   applyDeadUnits(deadUnits: DeadUnitFx[]): void {
     this.renderer?.applyDeadUnits(deadUnits);

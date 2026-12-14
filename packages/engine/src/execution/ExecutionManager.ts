@@ -13,6 +13,7 @@ import { AllianceRequestExecution } from "./alliance/AllianceRequestExecution";
 import { BreakAllianceExecution } from "./alliance/BreakAllianceExecution";
 import { AttackExecution } from "./AttackExecution";
 import { BoatRetreatExecution } from "./BoatRetreatExecution";
+import { CalmUnrestExecution } from "./CalmUnrestExecution";
 import { ConstructionExecution } from "./ConstructionExecution";
 import { CrowdControlExecution } from "./CrowdControlExecution";
 import { DeleteUnitExecution } from "./DeleteUnitExecution";
@@ -130,6 +131,8 @@ export class Executor {
 
       case "research":
         return new ResearchExecution(player, intent.research);
+      case "calm_unrest":
+        return new CalmUnrestExecution(player);
       case "upgrade_structure":
         return new UpgradeStructureExecution(
           player,

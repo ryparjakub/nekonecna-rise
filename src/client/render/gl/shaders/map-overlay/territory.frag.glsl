@@ -29,6 +29,9 @@ uniform float uSaturation;         // 1 = full color, 0 = grayscale
 uniform float uTerritoryAlpha;     // absolute fill opacity; 1 = fully opaque
 uniform sampler2D uAffiliation;    // RGBA8 — alt-view relation colors (row 0)
 uniform float uAltFillAlpha;       // alt-view translucent fill opacity
+uniform sampler2D uSupplyTex;      // RG8 — nekonečný režim: R = zásobeno, G = hrozí odtržení
+uniform uint uSupplyOwner;         // smallID místního hráče; 0 = nekreslit
+uniform float uSupplyPulse;        // 0–1, blikání ohrožených oblastí
 
 in vec2 vWorldPos;
 out vec4 fragColor;
@@ -129,6 +132,20 @@ void main() {
   if (texelFetch(uDefenseCoverageTex, tc, 0).r > 0.5 &&
       texelFetch(uBorderTex, tc, 0).r <= 0.25) {
     color.rgb *= uDefenseDarken;
+  }
+
+  // Nekonečný režim: vlastní území bez zásobování je šrafované červeně,
+  // oblasti, které se při příští krizi odtrhnou, blikají sytě červeně
+  // s hustým šrafováním opačným směrem.
+  if (uSupplyOwner != 0u && owner == uSupplyOwner) {
+    vec2 supply = texelFetch(uSupplyTex, tc, 0).rg;
+    if (supply.g > 0.5) {
+      int d = (tc.x + (int(uMapSize.y) - tc.y)) % 4;
+      vec3 risk = d < 2 ? vec3(1.0, 0.1, 0.05) : vec3(0.5, 0.0, 0.0);
+      color.rgb = mix(color.rgb, risk, 0.3 + 0.65 * uSupplyPulse);
+    } else if (supply.r < 0.5 && (tc.x + tc.y) % 7 < 2) {
+      color.rgb = mix(color.rgb, vec3(0.9, 0.12, 0.08), 0.65);
+    }
   }
 
   // Adjust how saturated the fill is by blending toward its luminance.

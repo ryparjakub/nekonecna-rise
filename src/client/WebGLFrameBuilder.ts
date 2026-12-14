@@ -1,4 +1,5 @@
-import { PlayerType } from "@openfront/engine-api/game/GameTypes";
+import { PlayerType, UnitType } from "@openfront/engine-api/game/GameTypes";
+import { supplyRanges } from "@openfront/engine-lib/configuration/EndlessRules";
 import { assetUrl } from "@openfront/shared/AssetUrls";
 import {
   type EffectAttributesFor,
@@ -15,6 +16,7 @@ import { uploadFrameData } from "./render/frame/Upload";
 // Type-only: a value import would pull GPURenderer and its `.glsl?raw` shader
 // imports into any non-Vite consumer (e.g. the Node perf harness).
 import type { MapRenderer, PlayerStatic, SpawnCenter } from "./render/gl";
+import type { SupplyDisk } from "./render/gl/passes/SupplyCoveragePass";
 import {
   DEFAULT_NUKE_EXPLOSION_COLOR,
   MAX_NUKE_EXPLOSION_COLORS,
@@ -264,6 +266,8 @@ export class WebGLFrameBuilder {
   }
 
   private readonly highlightSetBuf = new Uint8Array(PALETTE_SIZE);
+  /** Poslední odeslané zásobování (aby se textura nepřepočítávala zbytečně). */
+  private supplyKey = "";
   private glowRescanTick = 0;
 
   update(gameView: GameView): void {
@@ -276,7 +280,55 @@ export class WebGLFrameBuilder {
     this.syncTerrainDeltas(gameView);
     this.syncNukeImpacts(gameView);
     this.resolveDeadUnitExplosions(gameView);
+    this.syncSupply(gameView);
     uploadFrameData(this.view, gameView.frameData());
+  }
+
+  /**
+   * Nekonečný režim: zdroje zásobování místního hráče (hlavní město, města
+   * podle úrovně, přístavy, továrny; ne rozestavěné) s dosahy podle pravidel
+   * enginu a oblasti, které se při příští krizi odtrhnou. Renderer podle nich
+   * šrafuje nezásobené území a barví ohrožené oblasti.
+   */
+  private syncSupply(gameView: GameView): void {
+    const me = gameView.myPlayer();
+    const view = me?.isAlive() ? me.endless() : null;
+    const sources: SupplyDisk[] = [];
+    const risks: SupplyDisk[] = [];
+    let owner = 0;
+    if (me && view && !gameView.inSpawnPhase()) {
+      owner = me.smallID();
+      const r = supplyRanges(me, gameView.numLandTiles());
+      const at = (tile: number, radius: number): SupplyDisk => ({
+        x: gameView.x(tile),
+        y: gameView.y(tile),
+        radius,
+      });
+      if (view.capital !== null) sources.push(at(view.capital, r.capital));
+      for (const u of me.units(
+        UnitType.City,
+        UnitType.Port,
+        UnitType.Factory,
+      )) {
+        if (u.isUnderConstruction()) continue;
+        const type = u.type();
+        const radius =
+          type === UnitType.City
+            ? r.city(u.level())
+            : type === UnitType.Port
+              ? r.port
+              : r.factory;
+        sources.push(at(u.tile(), radius));
+      }
+      for (const risk of view.risks) risks.push(at(risk.tile, risk.radius));
+    }
+    let key = String(owner);
+    for (const d of sources) key += `|${d.x},${d.y},${d.radius}`;
+    key += "#";
+    for (const d of risks) key += `|${d.x},${d.y},${d.radius}`;
+    if (key === this.supplyKey) return;
+    this.supplyKey = key;
+    this.view.updateSupply(owner, sources, risks);
   }
 
   /**

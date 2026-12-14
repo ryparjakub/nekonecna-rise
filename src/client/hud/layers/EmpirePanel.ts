@@ -3,6 +3,7 @@
 // Ukazuje se jen ve hře s gameConfig.endless.
 
 import {
+  EndlessPlayerView,
   eraKey,
   RESEARCH_BRANCHES,
   RESEARCH_IDS,
@@ -11,18 +12,26 @@ import {
 } from "@openfront/engine-api/game/Endless";
 import { PlayerType } from "@openfront/engine-api/game/GameTypes";
 import {
+  adminCapacity,
+  calmUnrestCost,
   ENDLESS,
   eraThreshold,
   researchBonus,
   researchItem,
   researchTicks,
+  UNREST_EVALS_PER_MINUTE,
+  unrestRates,
 } from "@openfront/engine-lib/configuration/EndlessRules";
 import { renderNumber } from "@openfront/engine-lib/Format";
 import { EventBus } from "@openfront/shared/EventBus";
 import { html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators.js";
 import { Controller } from "../../Controller";
-import { SendResearchIntentEvent } from "../../Transport";
+import { GoToPositionEvent } from "../../TransformHandler";
+import {
+  SendCalmUnrestIntentEvent,
+  SendResearchIntentEvent,
+} from "../../Transport";
 import { renderDuration, translateText } from "../../Utils";
 import { GameView, PlayerView } from "../../view";
 
@@ -40,6 +49,8 @@ export class EmpirePanel extends LitElement implements Controller {
   @state() private expanded = false;
   /** Zvyšuje se při každém ticku, aby se panel překreslil. */
   @state() private revision = 0;
+  /** Která ohrožená oblast se ukáže příštím kliknutím na „Ukázat“. */
+  private nextRisk = 0;
 
   createRenderRoot() {
     return this; // Tailwind
@@ -67,6 +78,17 @@ export class EmpirePanel extends LitElement implements Controller {
     this.expanded = !this.expanded;
   }
 
+  /** Přesune kameru na další oblast, které hrozí odtržení. */
+  private showRisk() {
+    const risks = this.me()?.endless()?.risks ?? [];
+    if (risks.length === 0) return;
+    const risk = risks[this.nextRisk % risks.length];
+    this.nextRisk = (this.nextRisk + 1) % risks.length;
+    const x = this.game.x(risk.tile);
+    const y = this.game.y(risk.tile);
+    this.eventBus?.emit(new GoToPositionEvent(x, y));
+  }
+
   private startResearch(id: ResearchId) {
     this.eventBus?.emit(new SendResearchIntentEvent(id));
   }
@@ -76,10 +98,6 @@ export class EmpirePanel extends LitElement implements Controller {
     const me = this.me();
     const view = me?.endless();
     if (!me || !view) return nothing;
-
-    const unrest = Math.round(view.unrest);
-    const supplied = Math.round(view.supplied * 100);
-    const over = Math.round(view.overextension * 100);
 
     return html`
       <div
@@ -95,39 +113,7 @@ export class EmpirePanel extends LitElement implements Controller {
           <span>${translateText("endless.panel.title")}</span>
           <span class="text-xs opacity-70">${this.expanded ? "▲" : "▼"}</span>
         </button>
-        ${this.renderEconomy(me)}
-        <div class="mt-1 grid grid-cols-3 gap-1 text-xs">
-          ${this.stat(
-            translateText("endless.panel.unrest"),
-            `${unrest} %`,
-            unrest >= 80
-              ? "text-red-400"
-              : unrest >= 50
-                ? "text-amber-300"
-                : "text-green-300",
-            translateText("endless.panel.hint_unrest"),
-          )}
-          ${this.stat(
-            translateText("endless.panel.supplied"),
-            `${supplied} %`,
-            supplied < 60
-              ? "text-red-400"
-              : supplied < 85
-                ? "text-amber-300"
-                : "text-green-300",
-            translateText("endless.panel.hint_supply"),
-          )}
-          ${this.stat(
-            translateText("endless.panel.overextension"),
-            `${over} %`,
-            over > 50
-              ? "text-red-400"
-              : over > 0
-                ? "text-amber-300"
-                : "text-green-300",
-            translateText("endless.panel.hint_overextension"),
-          )}
-        </div>
+        ${this.renderEconomy(me)} ${this.renderState(me, view)}
         ${this.renderActive(me)}
         ${this.expanded ? this.renderResearch(me) : nothing}
       </div>
@@ -215,13 +201,215 @@ export class EmpirePanel extends LitElement implements Controller {
     `;
   }
 
-  private stat(label: string, value: string, color: string, hint: string) {
+  /**
+   * Stav státu jako tři provázané pruhy: zásobování a správa (příčiny) a pod
+   * nimi nepokoje (důsledek). U příčin je vidět, kolik %/min nepokojů
+   * přidávají, u nepokojů celý rozpad a čas do odtržení. Každý pruh má akci,
+   * kterou ho hráč ovlivní.
+   */
+  private renderState(me: PlayerView, view: EndlessPlayerView) {
+    const u = ENDLESS.unrest;
+    const rates = unrestRates(me, view.supplied, view.overextension);
+    const perMin = (v: number) => v * UNREST_EVALS_PER_MINUTE;
+    const supplied = Math.round(view.supplied * 100);
+    const cap = adminCapacity(me, this.game.numLandTiles());
+    const tiles = me.numTilesOwned();
+    const load = cap > 0 ? tiles / cap : 0;
+    const unrest = Math.max(0, Math.min(100, view.unrest));
+    const total = perMin(rates.total);
+    const rising = total >= 0.05;
+    const eta =
+      rising && unrest < u.secessionAt
+        ? translateText("endless.panel.secession_in", {
+            time: renderDuration(
+              roundedSeconds(((u.secessionAt - unrest) / total) * 60),
+            ),
+          })
+        : "";
+    const calmCost = calmUnrestCost(me.gdp());
+    const canCalm = unrest > 0 && me.gold() >= calmCost;
+    const risks = view.risks.length;
     return html`
-      <div class="rounded bg-black/30 px-1 py-0.5 text-center" title=${hint}>
-        <div class="opacity-70 truncate">${label}</div>
-        <div class="font-bold ${color}">${value}</div>
+      <div class="mt-1 rounded bg-black/30 p-1.5 text-xs">
+        ${this.bar(
+          translateText("endless.panel.supplied"),
+          `${supplied} %`,
+          view.supplied,
+          supplied < 60
+            ? "bg-red-500"
+            : supplied < 85
+              ? "bg-amber-400"
+              : "bg-green-500",
+          translateText("endless.panel.hint_supply"),
+        )}
+        <div class="flex items-center justify-between gap-1">
+          ${this.cause(perMin(rates.unsupplied))}
+          ${this.researchButton(me, "logistics")}
+        </div>
+
+        <div class="mt-1.5">
+          ${this.bar(
+            translateText("endless.panel.administration"),
+            translateText("endless.panel.admin_load", {
+              tiles: renderNumber(tiles),
+              cap: renderNumber(Math.round(cap)),
+            }),
+            Math.min(1, load),
+            load > 1.5
+              ? "bg-red-500"
+              : load > 1
+                ? "bg-amber-400"
+                : "bg-green-500",
+            translateText("endless.panel.hint_overextension"),
+          )}
+        </div>
+        <div class="flex items-center justify-between gap-1">
+          ${this.cause(perMin(rates.overextension))}
+          ${this.researchButton(me, "administration")}
+        </div>
+
+        <div class="mt-1.5 border-t border-white/10 pt-1.5">
+          ${this.bar(
+            translateText("endless.panel.unrest"),
+            `${Math.round(unrest)} %${rising ? " ↑" : total <= -0.05 ? " ↓" : ""}`,
+            unrest / 100,
+            unrest >= 80
+              ? "bg-red-500 animate-pulse"
+              : unrest >= 50
+                ? "bg-amber-400"
+                : "bg-green-500",
+            translateText("endless.panel.hint_unrest"),
+            u.riskShowAt / 100,
+          )}
+        </div>
+        <div class="mt-0.5 flex flex-wrap gap-x-2 opacity-90">
+          ${this.unrestPart("endless.panel.from_supply", perMin(rates.unsupplied))}
+          ${this.unrestPart("endless.panel.from_admin", perMin(rates.overextension))}
+          ${rates.war > 0 ? this.unrestPart("endless.panel.from_war", perMin(rates.war)) : nothing}
+          ${this.unrestPart("endless.panel.from_calm", -perMin(rates.calm))}
+        </div>
+        <div class="flex items-center justify-between gap-1">
+          <span class=${rising ? "text-red-300" : "text-green-300"}>
+            <b
+              >${translateText("endless.panel.per_min", { value: signed(total) })}</b
+            >
+            ${eta ? html` · <b>${eta}</b>` : nothing}
+          </span>
+        </div>
+        ${
+          risks > 0
+            ? html`<div class="mt-0.5 text-red-300">
+                ${translateText("endless.panel.risk_regions", { n: risks })}
+              </div>`
+            : nothing
+        }
+        <div class="mt-1 flex gap-1">
+          <button
+            class=${actionClass(canCalm)}
+            ?disabled=${!canCalm}
+            title=${translateText("endless.panel.hint_calm", {
+              value: u.calmAction.amount,
+            })}
+            @click=${() => this.eventBus?.emit(new SendCalmUnrestIntentEvent())}
+          >
+            ${translateText("endless.panel.calm", { value: u.calmAction.amount })}
+            · 💰${renderNumber(calmCost)}
+          </button>
+          ${
+            risks > 0
+              ? html`<button
+                  class="rounded bg-red-700/80 px-1.5 py-0.5 text-white hover:bg-red-600"
+                  @click=${() => this.showRisk()}
+                >
+                  ${translateText("endless.panel.show_risk")}
+                </button>`
+              : nothing
+          }
+        </div>
       </div>
     `;
+  }
+
+  /** Jeden pruh: popisek, hodnota vpravo, výplň 0–1 a volitelná značka. */
+  private bar(
+    label: string,
+    value: string,
+    fill: number,
+    color: string,
+    hint: string,
+    marker?: number,
+  ) {
+    const pct = Math.round(Math.max(0, Math.min(1, fill)) * 100);
+    return html`
+      <div title=${hint}>
+        <div class="flex justify-between gap-2">
+          <span class="opacity-80">${label}</span>
+          <span class="font-bold whitespace-nowrap">${value}</span>
+        </div>
+        <div class="relative mt-0.5 h-2 rounded bg-black/50">
+          <div class="h-2 rounded ${color}" style="width: ${pct}%"></div>
+          ${
+            marker !== undefined
+              ? html`<div
+                  class="absolute top-0 h-2 w-px bg-white/60"
+                  style="left: ${Math.round(marker * 100)}%"
+                ></div>`
+              : nothing
+          }
+        </div>
+      </div>
+    `;
+  }
+
+  /** Řádek pod příčinou: kolik %/min nepokojů přidává. */
+  private cause(perMin: number) {
+    const bad = perMin >= 0.05;
+    return html`<span
+      class=${bad ? "text-red-300" : "text-green-300 opacity-80"}
+    >
+      ↳
+      ${
+        bad
+          ? translateText("endless.panel.adds_unrest", {
+              value: signed(perMin),
+            })
+          : translateText("endless.panel.no_unrest")
+      }
+    </span>`;
+  }
+
+  /** Položka rozpadu nepokojů, např. „správa +4,3“. */
+  private unrestPart(key: string, perMin: number) {
+    const color =
+      perMin >= 0.05
+        ? "text-red-300"
+        : perMin <= -0.05
+          ? "text-green-300"
+          : "opacity-60";
+    return html`<span class=${color}
+      >${translateText(key)} ${signed(perMin)}</span
+    >`;
+  }
+
+  /** Krátké tlačítko výzkumu, který danou příčinu zlepší. */
+  private researchButton(me: PlayerView, id: ResearchId) {
+    const cost = this.game.config().researchCostFor(me, id);
+    const busy = (me.endless()?.active ?? null) !== null;
+    const ok = !busy && me.gold() >= cost;
+    const reason = busy
+      ? translateText("endless.panel.busy")
+      : !ok
+        ? translateText("endless.panel.no_gold")
+        : translateText(`endless.research.${id}.desc`);
+    return html`<button
+      class=${actionClass(ok)}
+      ?disabled=${!ok}
+      title=${reason}
+      @click=${() => this.startResearch(id)}
+    >
+      ${translateText(`endless.research.${id}.name`)}
+      ${me.researchLevel(id) + 1} · 💰${renderNumber(cost)}
+    </button>`;
   }
 
   private renderActive(me: PlayerView) {
@@ -328,4 +516,24 @@ export class EmpirePanel extends LitElement implements Controller {
       </div>
     `;
   }
+}
+
+/** Číslo se znaménkem a jedním desetinným místem (+1.2, −0.4). */
+function signed(v: number): string {
+  const r = Math.round(v * 10) / 10;
+  if (r === 0) return "0";
+  return `${r > 0 ? "+" : "−"}${Math.abs(r).toFixed(1)}`;
+}
+
+function actionClass(enabled: boolean): string {
+  return `rounded border px-1.5 py-0.5 whitespace-nowrap transition ${
+    enabled
+      ? "border-gray-400 hover:border-gray-100 hover:bg-white/10"
+      : "border-gray-600 text-gray-400 cursor-not-allowed"
+  }`;
+}
+
+/** Odhad času: pod minutu na sekundy, jinak na celé minuty. */
+function roundedSeconds(seconds: number): number {
+  return seconds < 60 ? Math.round(seconds) : Math.round(seconds / 60) * 60;
 }

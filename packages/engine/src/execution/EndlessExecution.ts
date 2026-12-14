@@ -15,10 +15,10 @@ import {
 import { GameID } from "@openfront/engine-api/Schemas";
 import {
   ENDLESS,
-  effectiveLevel,
   eraForGdp,
   overextension,
   researchCost,
+  unrestRates,
 } from "@openfront/engine-lib/configuration/EndlessRules";
 import {
   resolveTribeNameData,
@@ -145,19 +145,8 @@ export class EndlessExecution implements Execution {
     p.setSupplyStats(supplied, overext);
     this.economy(mg, p);
 
-    const calm =
-      u.calmBase +
-      u.calmPerTerritorialLevel *
-        effectiveLevel(p.researchLevel("territorialDefense")) +
-      u.calmPerAdministrationLevel *
-        effectiveLevel(p.researchLevel("administration"));
-    let delta = -calm;
-    if (n >= u.minTiles) {
-      delta +=
-        u.growthUnsupplied * (1 - supplied) + u.growthOverextension * overext;
-    }
-    // Dlouhá válka unavuje i obyvatele.
-    delta += (ENDLESS.war.unrestPerEvalAtMax * p.warWeariness()) / 100;
+    // Nezásobené území, přetížená správa a dlouhá válka bouří, klid tlumí.
+    const delta = unrestRates(p, supplied, overext).total;
     p.setUnrest(p.unrest() + delta);
     p.setUnrestOutlook(
       (delta * TICKS_PER_MINUTE) / u.evalEveryTicks,

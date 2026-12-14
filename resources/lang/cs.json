@@ -1127,7 +1127,6 @@
     "host_badge": "Hostitel",
     "host_cheats": "Hostitelské cheaty",
     "leave_confirmation": "Opravdu chcete opustit lobby?",
-    "mode": "Režim",
     "nation_player": "Národ",
     "nation_players": "Národy",
     "player": "Hráč",
@@ -1142,7 +1141,6 @@
     "starting_in": "Hra začne za {time}. Kliknutím zrušíte",
     "subscription_required_body": "Abyste mohli svou lobby zveřejnit, musíte mít předplatné Warlord nebo Sovereign.",
     "subscription_required_title": "Je vyžadováno předplatné",
-    "team_count": "Počet týmů",
     "teams_Duos": "Dvojice (týmy po 2)",
     "teams_Humans Vs Nations": "Lidé vs. národy",
     "teams_Quads": "Čtveřice (týmy po 4)",
@@ -1749,7 +1747,6 @@
     "starting_game": "Spouštím…",
     "starting_in": "Start za {time}",
     "status": "Stav",
-    "teams": "Počet týmů: {num}",
     "teams_hvn": "Lidé vs. národy",
     "teams_hvn_detailed": "Lidé: {num} vs. národy: {num}",
     "title": "Čekání na spuštění hry...",
@@ -2373,8 +2370,8 @@
         "territorialDefense": "Zahájen výzkum: Územní obrana {level}"
       },
       "secession": "Povstalci vyhlásili stát {name} a odtrhli se od vaší říše ({tiles} polí)",
-      "unrest_50": "Nepokoje rostou. Zajistěte území zásobování a správu.",
-      "unrest_80": "Nepokoje jsou kritické! Území bez zásobování se může odtrhnout.",
+      "unrest_50": "Nepokoje rostou. Nezásobené území je na mapě šrafované červeně – postavte poblíž město, přístav nebo továrnu.",
+      "unrest_80": "Nepokoje jsou kritické! Červeně vyznačené oblasti se při 100 % odtrhnou.",
       "era": {
         "principality": "Váš stát se stal Knížectvím! Příjem i kapacita správy trvale rostou.",
         "kingdom": "Váš stát se stal Královstvím! Příjem i kapacita správy trvale rostou.",
@@ -2382,18 +2379,19 @@
         "empire": "Váš stát se stal Impériem! Příjem i kapacita správy trvale rostou.",
         "great_power": "Váš stát je Velmocí! Příjem i kapacita správy trvale rostou.",
         "golden_age": "Zlatý věk {n}! Hospodářství dál roste a s ním příjem i kapacita správy."
-      }
+      },
+      "unrest_95": "Hrozí odtržení! Červeně vyznačené oblasti se každou chvíli odtrhnou.",
+      "calmed": "Nepokoje se uklidnily o {value} % za {gold} zlata."
     },
     "panel": {
       "bonus": "Bonus: {bonus}",
       "busy": "Probíhá jiný výzkum",
-      "hint_overextension": "Stavějte a vylepšujte města nebo zkoumejte Správu, abyste zvládli víc území.",
-      "hint_supply": "Zásobované je území poblíž hlavního města, měst, přístavů a továren.",
-      "hint_unrest": "Nepokoje rostou na území bez zásobování a při přetížené správě. Při 100 % se oblast odtrhne.",
+      "hint_overextension": "Kolik území stát zvládne spravovat. Nad kapacitou klesá příjem a rostou nepokoje. Kapacitu zvýšíte stavbou a vylepšováním měst, výzkumem Správy a vyšší érou.",
+      "hint_supply": "Zásobované je území poblíž hlavního města, měst, přístavů a továren. Nezásobené území je na mapě šrafované červeně: postavte tam město, přístav nebo továrnu, nebo zkoumejte Logistiku (větší dosah).",
+      "hint_unrest": "Nepokoje rostou na nezásobeném území, při přetížené správě a v dlouhé válce. Od 30 % (značka na pruhu) na mapě blikají červeně oblasti, které se odtrhnou; při 100 % se odtrhnou.",
       "level": "Úroveň {level}",
       "no_gold": "Nedostatek zlata",
       "open": "Říše: výzkum a stav státu",
-      "overextension": "Přetížení správy",
       "researching": "Zkoumá se {name} {level}",
       "start": "Zkoumat",
       "supplied": "Zásobované území",
@@ -2407,7 +2405,21 @@
       "peace": "Mírová prosperita · příjem +{bonus} %",
       "per_minute": "{gold}/min",
       "rank": "{rank}. ekonomika z {total}",
-      "weariness": "Válečná únava {value} % · příjem −{penalty} %"
+      "weariness": "Válečná únava {value} % · příjem −{penalty} %",
+      "risk_regions": "Na mapě červeně: oblasti, které se odtrhnou ({n}). Zásobte je městem, přístavem nebo továrnou.",
+      "secession_in": "odtržení za ~{time}",
+      "show_risk": "Ukázat",
+      "adds_unrest": "nepokoje {value} %/min",
+      "admin_load": "{tiles} / {cap} polí",
+      "administration": "Správa",
+      "calm": "Uklidnit −{value} %",
+      "from_admin": "správa",
+      "from_calm": "klid",
+      "from_supply": "zásobování",
+      "from_war": "válka",
+      "hint_calm": "Zaplaťte několik minut HDP a nepokoje hned klesnou o {value} bodů. Jen to získá čas: růst zastaví zásobování a správa.",
+      "no_unrest": "nepokoje nezvyšuje",
+      "per_min": "{value} %/min"
     },
     "research": {
       "administration": {

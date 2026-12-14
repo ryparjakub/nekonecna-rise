@@ -59,6 +59,7 @@ import { SpawnOverlayPass } from "./passes/SpawnOverlayPass";
 import { SpiralRibbonPass } from "./passes/SpiralRibbonPass";
 import { StructureLevelPass } from "./passes/StructureLevelPass";
 import { StructurePass } from "./passes/StructurePass";
+import { SupplyCoveragePass, SupplyDisk } from "./passes/SupplyCoveragePass";
 import { TerrainPass } from "./passes/TerrainPass";
 import { TerritoryPass } from "./passes/TerritoryPass";
 import { TrailPass } from "./passes/TrailPass";
@@ -135,6 +136,7 @@ export class GPURenderer {
   private borderStampPass: BorderStampPass;
   private borderPass: BorderComputePass;
   private defenseCoveragePass: DefenseCoveragePass;
+  private supplyCoveragePass: SupplyCoveragePass;
   private bloomPass: FalloutBloomPass;
   private pointLightPass: PointLightPass;
   private falloutLightPass: FalloutLightPass;
@@ -429,6 +431,14 @@ export class GPURenderer {
       this.settings,
     );
 
+    // --- Nekonečný režim: zásobování a ohrožené oblasti místního hráče ---
+    this.supplyCoveragePass = new SupplyCoveragePass(
+      gl,
+      mapW,
+      mapH,
+      this.res.tileTex,
+    );
+
     // --- Heat manager (needs tileTex, heatTexA/B) ---
     this.heatManager = new HeatManager(
       gl,
@@ -461,6 +471,7 @@ export class GPURenderer {
     this.territoryPass.setBorderPatchConsumer((x, y, prevOwner, newOwner) => {
       this.borderPass.patchTile(x, y, prevOwner, newOwner);
       this.defenseCoveragePass.markTileDirty(x, y);
+      this.supplyCoveragePass.markTileDirty(x, y);
     });
     // Territory fill darkens on interior tiles defended by a same-owner post;
     // borderTex lets the fill skip border tiles (those get the checkerboard).
@@ -997,6 +1008,22 @@ export class GPURenderer {
     this.defenseCoveragePass.updateDefensePosts(posts);
   }
 
+  /**
+   * Nekonečný režim: zdroje zásobování a ohrožené oblasti hráče `owner`
+   * (0 = nic nekreslit). Území se pak šrafuje podle nich.
+   */
+  updateSupply(
+    owner: number,
+    sources: readonly SupplyDisk[],
+    risks: readonly SupplyDisk[],
+  ): void {
+    this.supplyCoveragePass.update(owner, sources, risks);
+    this.territoryPass.setSupply(
+      this.supplyCoveragePass.getCoverageTex(),
+      owner,
+    );
+  }
+
   applyDeadUnits(deadUnits: DeadUnitFx[]): void {
     if (deadUnits.length > 0) this.fxPass.applyDeadUnits(deadUnits);
   }
@@ -1280,6 +1307,7 @@ export class GPURenderer {
     if (this.territoryPass.flushTileTexture() === "full") {
       this.borderPass.markGlobalDirty();
       this.defenseCoveragePass.markDirty();
+      this.supplyCoveragePass.markDirty();
     }
     // Heat decay only runs while fallout is in play — (re)activate whenever a
     // fallout bit flipped in the tile state that just reached the GPU.
@@ -1295,6 +1323,7 @@ export class GPURenderer {
     // Re-stamp defense coverage if posts/territory changed (dirty-gated).
     // Leaves the default framebuffer bound; renderFrame resets the viewport.
     this.defenseCoveragePass.draw();
+    this.supplyCoveragePass.draw();
   }
 
   private renderFrame(): void {
@@ -1506,6 +1535,7 @@ export class GPURenderer {
     this.borderStampPass.dispose();
     this.borderPass.dispose();
     this.defenseCoveragePass.dispose();
+    this.supplyCoveragePass.dispose();
     this.bloomPass.dispose();
     this.pointLightPass.dispose();
     this.falloutLightPass.dispose();
