@@ -1,0 +1,28 @@
+{
+  "icons": [
+    {
+      "purpose": "maskable",
+      "sizes": "512x512",
+      "src": "icons/icon512_maskable.0fa971361d52.png",
+      "type": "image/png"
+    },
+    {
+      "purpose": "any",
+      "sizes": "512x512",
+      "src": "icons/icon512_rounded.ba96a471dc99.png",
+      "type": "image/png"
+    }
+  ],
+  "orientation": "any",
+  "display_override": [
+    "fullscreen",
+    "minimal-ui"
+  ],
+  "display": "standalone",
+  "dir": "auto",
+  "lang": "cs",
+  "name": "Nekonečná říše",
+  "short_name": "Nekonečná říše",
+  "start_url": "/",
+  "id": "/"
+}

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Nekonečná říše: ikona (vlastní dílo, CC BY-SA 4.0 jako resources/). -->
+  <rect x="0" y="0" width="64" height="64" rx="12" fill="#0b1a2b"/>
+  <path d="M18 20 L22 13 L27 18 L32 11 L37 18 L42 13 L46 20 Z" fill="#f5c542"/>
+  <path d="M32 38 C28 31 22 28 17 31 C12 34 12 42 17 45 C22 48 28 45 32 38 C36 31 42 28 47 31 C52 34 52 42 47 45 C42 48 36 45 32 38 Z"
+        fill="none" stroke="#f5c542" stroke-width="5" stroke-linejoin="round"/>
+</svg>
