@@ -39,6 +39,15 @@ export interface ActiveResearch {
  * Co klient ví o stavu státu v nekonečném režimu. Engine posílá nový objekt
  * jen při změně (PlayerUpdate.endless se porovnává referencí).
  */
+/**
+ * Oblast, která se odtrhne, až nepokoje dosáhnou secessionAt: vlastní území
+ * v dosahu `radius` dlaždic od `tile`, souvislé s ním, bez hlavního města.
+ */
+export interface SecessionRisk {
+  tile: number;
+  radius: number;
+}
+
 export interface EndlessPlayerView {
   research: ResearchLevels;
   active: ActiveResearch | null;
@@ -56,6 +65,12 @@ export interface EndlessPlayerView {
   weariness: number;
   /** Mírová prosperita 0–1: bonus k příjmu za dlouhý mír. */
   peace: number;
+  /** Hlavní město (dlaždice, kde stát vznikl), dokud ho stát drží. */
+  capital: number | null;
+  /** O kolik procentních bodů za minutu nepokoje rostou (záporné = klesají). */
+  unrestTrend: number;
+  /** Oblasti, které se odtrhnou při příští krizi (prázdné, když nehrozí). */
+  risks: SecessionRisk[];
 }
 
 /**

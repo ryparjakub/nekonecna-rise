@@ -105,6 +105,7 @@
     "goldPenaltyAtMax": 0.4,
     "troopPenaltyAtMax": 0.3,
     "secessionAt": 100,
+    "riskShowAt": 30,
     "afterSecession": 35,
     "secessionShare": 0.08,
     "secessionSharePerOverextension": 0.05,
@@ -152,5 +153,13 @@
     "peaceDropSeconds": 30,
     "peaceGoldBonus": 0.25,
     "aiMaxWearinessForWar": 15
+  },
+  "nuclear": {
+    "$comment": "Jaderné zbraně jsou v nekonečném režimu drahé: odpaliště stojí siloCost a každé další o siloCostStep víc. Bomby mají pevné ceny, MIRV se násobí mirvCostFactor. Typy v disabledUnits se v nekonečném režimu nedají postavit vůbec.",
+    "disabledUnits": ["Hydrogen Bomb"],
+    "siloCost": 6000000,
+    "siloCostStep": 3000000,
+    "atomBombCost": 2500000,
+    "mirvCostFactor": 3
   }
 }

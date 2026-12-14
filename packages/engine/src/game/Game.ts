@@ -2,6 +2,7 @@ import {
   ActiveResearch,
   ResearchId,
   ResearchLevels,
+  SecessionRisk,
 } from "@openfront/engine-api/game/Endless";
 import { GameMap, TileRef } from "@openfront/engine-api/game/GameMap";
 import {
@@ -368,6 +369,10 @@ export interface Player extends PlayerLike {
   warWeariness(): number;
   peace(): number;
   setWarState(weariness: number, peace: number): void;
+  /** Trend nepokojů (body za minutu) a oblasti, které se odtrhnou při krizi. */
+  unrestTrend(): number;
+  secessionRisks(): readonly SecessionRisk[];
+  setUnrestOutlook(trend: number, risks: SecessionRisk[]): void;
   /** Dlaždice na pozici index (0 ≤ index < numTilesOwned) pro náhodný vzorek. */
   tileAt(index: number): TileRef;
 

@@ -4,6 +4,7 @@ import {
   isResearchId,
   ResearchId,
   ResearchLevels,
+  SecessionRisk,
 } from "@openfront/engine-api/game/Endless";
 import { TileRef } from "@openfront/engine-api/game/GameMap";
 import {
@@ -235,6 +236,8 @@ export class PlayerImpl implements Player {
   private _era = 0;
   private _weariness = 0;
   private _peace = 0;
+  private _unrestTrend = 0;
+  private _risks: SecessionRisk[] = [];
   /** Poslední pohled pro klienta; nový objekt jen při viditelné změně. */
   private _endlessView: EndlessPlayerView | null = null;
 
@@ -881,6 +884,34 @@ export class PlayerImpl implements Player {
     this._peace = Math.min(1, Math.max(0, peace));
   }
 
+  unrestTrend(): number {
+    return this._unrestTrend;
+  }
+
+  secessionRisks(): readonly SecessionRisk[] {
+    return this._risks;
+  }
+
+  setUnrestOutlook(trend: number, risks: SecessionRisk[]): void {
+    this._unrestTrend = trend;
+    const same =
+      risks.length === this._risks.length &&
+      risks.every(
+        (r, i) =>
+          r.tile === this._risks[i].tile && r.radius === this._risks[i].radius,
+      );
+    if (!same) {
+      this._risks = risks.map((r) => ({ ...r }));
+      this._endlessView = null;
+    }
+  }
+
+  /** Hlavní město, dokud ho stát drží. */
+  private capitalTile(): TileRef | null {
+    const c = this.spawnTile();
+    return c !== undefined && this.mg.ownerID(c) === this.smallID() ? c : null;
+  }
+
   /**
    * Pohled na stav nekonečného režimu pro klienta. Vrací stejný objekt,
    * dokud se zaokrouhlené hodnoty nezmění, aby se PlayerUpdate neposílal
@@ -893,6 +924,8 @@ export class PlayerImpl implements Player {
     const gdp = roundSignificant(this._gdp, 3);
     const weariness = Math.round(this._weariness);
     const peace = Math.round(this._peace * 100) / 100;
+    const capital = this.capitalTile();
+    const unrestTrend = Math.round(this._unrestTrend * 10) / 10;
     const v = this._endlessView;
     if (
       v !== null &&
@@ -901,7 +934,9 @@ export class PlayerImpl implements Player {
       v.overextension === overextension &&
       v.gdp === gdp &&
       v.weariness === weariness &&
-      v.peace === peace
+      v.peace === peace &&
+      v.capital === capital &&
+      v.unrestTrend === unrestTrend
     ) {
       return v;
     }
@@ -915,6 +950,9 @@ export class PlayerImpl implements Player {
       era: this._era,
       weariness,
       peace,
+      capital,
+      unrestTrend,
+      risks: this._risks,
     };
     return this._endlessView;
   }
@@ -2227,6 +2265,8 @@ export class PlayerImpl implements Player {
         era: this._era,
         weariness: this._weariness,
         peace: this._peace,
+        unrestTrend: this._unrestTrend,
+        risks: this._risks.map((r) => [r.tile, r.radius] as [number, number]),
       },
       // Never assigned until the first PlayerExecution tick; keep that apart
       // from an explicit null.
@@ -2327,6 +2367,8 @@ export class PlayerImpl implements Player {
     this._era = e?.era ?? 0;
     this._weariness = e?.weariness ?? 0;
     this._peace = e?.peace ?? 0;
+    this._unrestTrend = e?.unrestTrend ?? 0;
+    this._risks = (e?.risks ?? []).map(([tile, radius]) => ({ tile, radius }));
     this._endlessView = null;
     this.lastSentUpdate = undefined;
     const box = s.largestClusterBoundingBox;
@@ -2424,6 +2466,8 @@ export const PlayerSnapshot = snapshotType({
         era: zInt().optional(),
         weariness: zNum().optional(),
         peace: zNum().optional(),
+        unrestTrend: zNum().optional(),
+        risks: z.array(z.tuple([zNum(), zNum()])).optional(),
       })
       .nullable(),
     largestClusterBoundingBox: z

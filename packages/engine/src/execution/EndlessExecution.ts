@@ -2,6 +2,7 @@ import {
   eraKey,
   RESEARCH_IDS,
   ResearchId,
+  SecessionRisk,
 } from "@openfront/engine-api/game/Endless";
 import { TileRef } from "@openfront/engine-api/game/GameMap";
 import {
@@ -45,8 +46,9 @@ import { canStartResearch, startResearch } from "./ResearchExecution";
 import { SpawnExecution } from "./SpawnExecution";
 
 /** Pod tuto hranici varování o nepokojích se znovu ohlásí. */
-const UNREST_WARNINGS = [50, 80] as const;
+const UNREST_WARNINGS = [50, 80, 95] as const;
 const TICKS_PER_SECOND = 10;
+const TICKS_PER_MINUTE = 60 * TICKS_PER_SECOND;
 
 /** Stát (člověk nebo národ), ne kmen ani volné území. */
 function isState(x: Player | TerraNullius): boolean {
@@ -71,7 +73,6 @@ export class EndlessExecution implements Execution {
   private random: PseudoRandom;
   private names: TribeNameData | null = null;
   /** Poslední nezásobená dlaždice ze vzorku: zárodek případného odtržení. */
-  private lastUnsupplied = new Map<number, TileRef>();
   /** Nejvyšší ohlášené varování o nepokojích (podle smallID). */
   private warned = new Map<number, number>();
   /** Státy vzniklé odtržením (smallID). */
@@ -131,12 +132,13 @@ export class EndlessExecution implements Execution {
 
     const k = Math.min(u.samples, n);
     let ok = 0;
+    const unsupplied: TileRef[] = [];
     for (let i = 0; i < k; i++) {
       const tile = p.tileAt(this.random.nextInt(0, n));
       if (isTileSupplied(mg, p, tile)) {
         ok++;
       } else {
-        this.lastUnsupplied.set(p.smallID(), tile);
+        unsupplied.push(tile);
       }
     }
     const supplied = p.supplied() * (1 - u.smoothing) + (ok / k) * u.smoothing;
@@ -157,6 +159,10 @@ export class EndlessExecution implements Execution {
     // Dlouhá válka unavuje i obyvatele.
     delta += (ENDLESS.war.unrestPerEvalAtMax * p.warWeariness()) / 100;
     p.setUnrest(p.unrest() + delta);
+    p.setUnrestOutlook(
+      (delta * TICKS_PER_MINUTE) / u.evalEveryTicks,
+      this.updateRisks(mg, p, unsupplied),
+    );
     this.warnUnrest(mg, p);
 
     if (p.unrest() >= u.secessionAt) {
@@ -223,22 +229,96 @@ export class EndlessExecution implements Execution {
     }
   }
 
-  /** Odtrhne nezásobenou část státu jako nový stát řízený počítačem. */
-  private secede(mg: Game, p: Player): void {
+  /**
+   * Oblasti, které se odtrhnou při příští krizi, aby je hráč viděl předem.
+   * Ukazují se od ENDLESS.unrest.riskShowAt a drží se na místě, dokud platí:
+   * stát oblast drží a je pořád bez zásobování (nebo stát nemá žádné jiné
+   * nezásobené území). Nové se vybírají z nezásobených dlaždic nejdál od
+   * hlavního města, jinak z nejvzdálenějšího území.
+   */
+  private updateRisks(
+    mg: Game,
+    p: Player,
+    unsupplied: TileRef[],
+  ): SecessionRisk[] {
     const u = ENDLESS.unrest;
-    // Při velkém přetížení se odtrhne víc oblastí naráz.
-    const regions = Math.min(
-      u.maxRegionsPerCrisis,
+    if (p.numTilesOwned() < u.minTiles || p.unrest() < u.riskShowAt) {
+      return [];
+    }
+    const count = this.regionsPerCrisis(p);
+    const radius = this.regionRadius(mg, p);
+    const capital = p.spawnTile();
+    const owner = p.smallID();
+    const risks: SecessionRisk[] = [];
+    for (const r of p.secessionRisks()) {
+      if (risks.length >= count) break;
+      if (mg.ownerID(r.tile) !== owner) continue;
+      if (unsupplied.length > 0 && isTileSupplied(mg, p, r.tile)) continue;
+      risks.push({ tile: r.tile, radius });
+    }
+    if (risks.length >= count) return risks;
+    let candidates = unsupplied;
+    if (candidates.length === 0) {
+      const n = p.numTilesOwned();
+      candidates = [];
+      for (let i = 0; i < 16; i++) {
+        candidates.push(p.tileAt(this.random.nextInt(0, n)));
+      }
+    }
+    const dist = (t: TileRef) =>
+      capital === undefined ? 0 : mg.euclideanDistSquared(capital, t);
+    const sorted = [...candidates].sort((a, b) => dist(b) - dist(a) || a - b);
+    const gap = 4 * radius * radius;
+    for (const t of sorted) {
+      if (risks.length >= count) break;
+      if (t === capital) continue;
+      if (risks.some((r) => mg.euclideanDistSquared(r.tile, t) < gap)) {
+        continue;
+      }
+      risks.push({ tile: t, radius });
+    }
+    return risks;
+  }
+
+  /** Kolik oblastí se odtrhne naráz: víc při velkém přetížení. */
+  private regionsPerCrisis(p: Player): number {
+    return Math.min(
+      ENDLESS.unrest.maxRegionsPerCrisis,
       1 + Math.floor(p.overextension()),
     );
-    for (let i = 0; i < regions; i++) {
-      if (!this.secedeRegion(mg, p)) break;
+  }
+
+  /** Poloměr odtrhávané oblasti v dlaždicích (podle velikosti státu). */
+  private regionRadius(mg: Game, p: Player): number {
+    const u = ENDLESS.unrest;
+    const n = p.numTilesOwned();
+    // Přetížená říše ztrácí větší kusy; strop je podíl pevniny mapy.
+    const takeShare = Math.min(
+      u.secessionMaxShare,
+      u.secessionShare + u.secessionSharePerOverextension * p.overextension(),
+    );
+    const maxTiles = u.secessionMaxShareOfLand * mg.numLandTiles();
+    const target = Math.min(
+      n / 3,
+      Math.max(u.secessionMinTiles, Math.min(maxTiles, n * takeShare)),
+    );
+    return Math.max(3, Math.round(Math.sqrt(target / Math.PI)));
+  }
+
+  /** Odtrhne předem ohlášené oblasti jako nové státy řízené počítačem. */
+  private secede(mg: Game, p: Player): void {
+    const u = ENDLESS.unrest;
+    let risks = p.secessionRisks();
+    if (risks.length === 0) risks = this.updateRisks(mg, p, []);
+    for (const risk of [...risks]) {
+      if (!this.secedeRegion(mg, p, risk)) break;
     }
     p.setUnrest(u.afterSecession);
+    p.setUnrestOutlook(p.unrestTrend(), []);
   }
 
   /** Odtrhne jednu oblast jako nový stát; false, když to nejde. */
-  private secedeRegion(mg: Game, p: Player): boolean {
+  private secedeRegion(mg: Game, p: Player, risk: SecessionRisk): boolean {
     const u = ENDLESS.unrest;
     let rebelsAlive = 0;
     for (const id of this.rebels) {
@@ -249,25 +329,17 @@ export class EndlessExecution implements Execution {
       return false;
     }
 
-    const seed = this.secessionSeed(mg, p);
-    if (seed === null) {
+    const seed = risk.tile;
+    if (mg.ownerID(seed) !== p.smallID() || seed === p.spawnTile()) {
       return false;
     }
     const n = p.numTilesOwned();
-    // Přetížená říše ztrácí větší kusy; strop je podíl pevniny mapy.
-    const takeShare = Math.min(
-      u.secessionMaxShare,
-      u.secessionShare + u.secessionSharePerOverextension * p.overextension(),
+    const region = this.region(mg, p, seed, risk.radius);
+    const minTiles = Math.min(
+      u.secessionMinTiles,
+      Math.floor((Math.PI * risk.radius * risk.radius) / 4),
     );
-    const maxTiles = u.secessionMaxShareOfLand * mg.numLandTiles();
-    const target = Math.floor(
-      Math.min(
-        n / 3,
-        Math.max(u.secessionMinTiles, Math.min(maxTiles, n * takeShare)),
-      ),
-    );
-    const region = this.region(mg, p, seed, target);
-    if (region.length < Math.min(u.secessionMinTiles, target)) {
+    if (region.length < minTiles) {
       return false;
     }
 
@@ -305,7 +377,6 @@ export class EndlessExecution implements Execution {
     );
     this.rebels.add(rebel.smallID());
     this.secessions++;
-    this.lastUnsupplied.delete(p.smallID());
 
     if (p.type() === PlayerType.Human) {
       mg.displayMessage(
@@ -321,49 +392,37 @@ export class EndlessExecution implements Execution {
     return true;
   }
 
-  /** Zárodek odtržení: nezásobená dlaždice, jinak nejvzdálenější ze vzorku. */
-  private secessionSeed(mg: Game, p: Player): TileRef | null {
-    const capital = p.spawnTile();
-    const last = this.lastUnsupplied.get(p.smallID());
-    if (last !== undefined && mg.ownerID(last) === p.smallID()) {
-      if (capital === undefined || last !== capital) return last;
-    }
-    const n = p.numTilesOwned();
-    if (n === 0) return null;
-    let best: TileRef | null = null;
-    let bestDist = -1;
-    for (let i = 0; i < 16; i++) {
-      const t = p.tileAt(this.random.nextInt(0, n));
-      const d = capital === undefined ? 0 : mg.euclideanDistSquared(capital, t);
-      if (d > bestDist && t !== capital) {
-        best = t;
-        bestDist = d;
-      }
-    }
-    return best;
-  }
-
-  /** Souvislá oblast hráče kolem zárodku (do šířky), bez hlavního města. */
+  /**
+   * Oblast, která se odtrhne: území hráče do vzdálenosti `radius` od
+   * zárodku, souvislé se zárodkem, bez hlavního města. Klient ji kreslí
+   * stejně (kruh kolem zárodku přes vlastní území).
+   */
   private region(
     mg: Game,
     p: Player,
     seed: TileRef,
-    target: number,
+    radius: number,
   ): TileRef[] {
     const owner = p.smallID();
     const capital = p.spawnTile();
+    const r2 = radius * radius;
     const seen = new Set<TileRef>([seed]);
     const out: TileRef[] = [];
     const queue: TileRef[] = [seed];
     let head = 0;
-    while (head < queue.length && out.length < target) {
+    while (head < queue.length) {
       const t = queue[head++];
       if (t === capital) continue;
       out.push(t);
       for (const nb of mg.neighbors(t)) {
         if (seen.has(nb)) continue;
         seen.add(nb);
-        if (mg.ownerID(nb) === owner && mg.isLand(nb) && !mg.isImpassable(nb)) {
+        if (
+          mg.ownerID(nb) === owner &&
+          mg.isLand(nb) &&
+          !mg.isImpassable(nb) &&
+          mg.euclideanDistSquared(seed, nb) <= r2
+        ) {
           queue.push(nb);
         }
       }
@@ -440,7 +499,6 @@ export class EndlessExecution implements Execution {
       gameID: this.gameID,
       initialized: this.mg !== null,
       random: w.random(this.random),
-      lastUnsupplied: [...this.lastUnsupplied],
       warned: [...this.warned],
       rebels: [...this.rebels],
       secessions: this.secessions,
@@ -453,7 +511,6 @@ export class EndlessExecution implements Execution {
     this.mg = s.initialized ? r.game : null;
     this.random = r.random(s.random);
     this.names = null;
-    this.lastUnsupplied = new Map(s.lastUnsupplied);
     this.warned = new Map(s.warned);
     this.rebels = new Set(s.rebels);
     this.secessions = s.secessions;
@@ -469,7 +526,8 @@ const EndlessStateSchema = z.object({
   gameID: z.string(),
   initialized: z.boolean(),
   random: zRandom(),
-  lastUnsupplied: z.array(z.tuple([zInt(), zNum()])),
+  // Starší uložené hry; nepoužívá se (oblasti odtržení drží hráč).
+  lastUnsupplied: z.array(z.tuple([zInt(), zNum()])).optional(),
   warned: z.array(z.tuple([zInt(), zInt()])),
   rebels: z.array(zInt()),
   secessions: zInt(),

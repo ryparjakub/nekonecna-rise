@@ -18,6 +18,7 @@ import { SpawnExecution } from "@openfront/engine/execution/SpawnExecution";
 import { UpgradeStructureExecution } from "@openfront/engine/execution/UpgradeStructureExecution";
 import { isTileSupplied } from "@openfront/engine/game/EndlessSupply";
 import { Game, Player } from "@openfront/engine/game/Game";
+import { PlayerImpl } from "@openfront/engine/game/PlayerImpl";
 import { setup } from "./util/Setup";
 import { roundTrip } from "./util/Snapshot";
 import { executeTicks } from "./util/utils";
@@ -147,6 +148,29 @@ describe("Nekonečný režim", () => {
     expect(game.owner(player.spawnTile() as TileRef)).toBe(player);
   });
 
+  test("ohrožené oblasti jsou ohlášené předem a odtrhne se právě ta vyznačená", async () => {
+    const { game, player } = await endlessGame();
+    grantSquare(game, player, 0, 0, 100);
+    player.setUnrest(ENDLESS.unrest.riskShowAt + 10);
+    executeTicks(game, ENDLESS.unrest.evalEveryTicks + 1);
+
+    const risks = player.secessionRisks();
+    expect(risks.length).toBeGreaterThanOrEqual(1);
+    const view = (player as PlayerImpl).endlessView();
+    expect(view.risks.length).toBe(risks.length);
+    expect(view.capital).toBe(player.spawnTile());
+    for (const r of risks) {
+      expect(game.owner(r.tile)).toBe(player);
+      expect(isTileSupplied(game, player, r.tile)).toBe(false);
+    }
+
+    const marked = risks[0];
+    player.setUnrest(99.9);
+    executeTicks(game, ENDLESS.unrest.evalEveryTicks + 1);
+    expect(game.owner(marked.tile)).not.toBe(player);
+    expect(player.secessionRisks().length).toBe(0);
+  });
+
   test("obranný post jde vylepšit na pevnost jen v nekonečném režimu", async () => {
     const { game, player } = await endlessGame();
     player.addGold(10_000_000n);
@@ -163,6 +187,35 @@ describe("Nekonečný režim", () => {
       {},
     );
     expect(normal.player.canUpgradeUnit(p2)).toBe(false);
+  });
+
+  test("jaderné zbraně jsou drahé a vodíková bomba vypnutá", async () => {
+    const { game, player } = await endlessGame();
+    const n = ENDLESS.nuclear;
+    const silo = game.unitInfo(UnitType.MissileSilo).cost(game, player);
+    expect(silo).toBe(BigInt(n.siloCost));
+    player.addGold(BigInt(n.siloCost) * 2n);
+    player.buildUnit(UnitType.MissileSilo, game.ref(50, 50), {});
+    expect(game.unitInfo(UnitType.MissileSilo).cost(game, player)).toBe(
+      BigInt(n.siloCost + n.siloCostStep),
+    );
+    expect(game.unitInfo(UnitType.AtomBomb).cost(game, player)).toBe(
+      BigInt(n.atomBombCost),
+    );
+    expect(game.config().isUnitDisabled(UnitType.HydrogenBomb)).toBe(true);
+    expect(player.canBuild(UnitType.HydrogenBomb, game.ref(60, 60))).toBe(
+      false,
+    );
+
+    const normal = await endlessGame(false);
+    expect(
+      normal.game
+        .unitInfo(UnitType.MissileSilo)
+        .cost(normal.game, normal.player),
+    ).toBe(1_000_000n);
+    expect(normal.game.config().isUnitDisabled(UnitType.HydrogenBomb)).toBe(
+      false,
+    );
   });
 
   test("Ženisté zlevní stavby", async () => {

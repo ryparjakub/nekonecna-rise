@@ -14,6 +14,7 @@ import { DoomsdayClockSpeed } from "../game/DoomsdayClock";
 import { assertNever } from "../Util";
 import {
   economyFactor,
+  ENDLESS,
   overextensionTroopFactor,
   researchBonus,
   researchCost,
@@ -185,6 +186,12 @@ export class Config {
   }
 
   isUnitDisabled(unitType: UnitType): boolean {
+    if (
+      this.isEndless() &&
+      (ENDLESS.nuclear.disabledUnits as readonly string[]).includes(unitType)
+    ) {
+      return true;
+    }
     return this._gameConfig.disabledUnits?.includes(unitType) ?? false;
   }
   instantBuild(): boolean {

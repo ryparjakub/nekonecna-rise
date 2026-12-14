@@ -15,6 +15,7 @@ import { NukeType } from "@openfront/engine-api/StatsSchemas";
 import { Config } from "@openfront/engine-lib/configuration/Config";
 import {
   economyFactor,
+  ENDLESS,
   engineeringFactor,
   researchBonus,
 } from "@openfront/engine-lib/configuration/EndlessRules";
@@ -375,7 +376,10 @@ export class EngineConfig extends Config {
           UnitType.Factory,
         );
       case UnitType.AtomBomb:
-        return this.costWrapper(() => 750_000, UnitType.AtomBomb);
+        return this.costWrapper(
+          () => (this.isEndless() ? ENDLESS.nuclear.atomBombCost : 750_000),
+          UnitType.AtomBomb,
+        );
       case UnitType.HydrogenBomb:
         return this.costWrapper(() => 5_000_000, UnitType.HydrogenBomb);
       case UnitType.MIRV:
@@ -386,10 +390,23 @@ export class EngineConfig extends Config {
           ) {
             return 0n;
           }
-          return MIRV_BASE_COST + BigInt(game.mirvsLaunched()) * 15_000_000n;
+          const cost =
+            MIRV_BASE_COST + BigInt(game.mirvsLaunched()) * 15_000_000n;
+          return this.isEndless()
+            ? cost * BigInt(ENDLESS.nuclear.mirvCostFactor)
+            : cost;
         };
       case UnitType.MissileSilo:
-        return this.costWrapper(() => 1_000_000, UnitType.MissileSilo);
+        // Nekonečný režim: odpaliště je mnohonásobně dražší a každé další
+        // stojí víc, aby jaderná zbraň byla výsada bohatých států.
+        return this.costWrapper(
+          (numUnits: number) =>
+            this.isEndless()
+              ? ENDLESS.nuclear.siloCost +
+                numUnits * ENDLESS.nuclear.siloCostStep
+              : 1_000_000,
+          UnitType.MissileSilo,
+        );
       case UnitType.DefensePost:
         return this.costWrapper(
           (numUnits: number) => Math.min(250_000, (numUnits + 1) * 50_000),
