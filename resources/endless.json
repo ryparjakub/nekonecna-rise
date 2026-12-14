@@ -157,8 +157,8 @@
   "nuclear": {
     "$comment": "Jaderné zbraně jsou v nekonečném režimu drahé: odpaliště stojí siloCost a každé další o siloCostStep víc. Bomby mají pevné ceny, MIRV se násobí mirvCostFactor. Typy v disabledUnits se v nekonečném režimu nedají postavit vůbec.",
     "disabledUnits": ["Hydrogen Bomb"],
-    "siloCost": 6000000,
-    "siloCostStep": 3000000,
+    "siloCost": 30000000,
+    "siloCostStep": 15000000,
     "atomBombCost": 2500000,
     "mirvCostFactor": 3
   }
