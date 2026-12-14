@@ -1,5 +1,10 @@
+import type { SupplyRoad } from "@openfront/engine-api/game/Endless";
 import { PlayerType, UnitType } from "@openfront/engine-api/game/GameTypes";
-import { supplyRanges } from "@openfront/engine-lib/configuration/EndlessRules";
+import {
+  ENDLESS,
+  roadRange,
+  supplyRanges,
+} from "@openfront/engine-lib/configuration/EndlessRules";
 import { assetUrl } from "@openfront/shared/AssetUrls";
 import {
   type EffectAttributesFor,
@@ -17,7 +22,10 @@ import { uploadFrameData } from "./render/frame/Upload";
 // imports into any non-Vite consumer (e.g. the Node perf harness).
 import { supplyLens } from "./hud/SupplyLens";
 import type { MapRenderer, PlayerStatic, SpawnCenter } from "./render/gl";
-import type { SupplyDisk } from "./render/gl/passes/SupplyCoveragePass";
+import type {
+  SupplyCore,
+  SupplyDisk,
+} from "./render/gl/passes/SupplyCoveragePass";
 import {
   DEFAULT_NUKE_EXPLOSION_COLOR,
   MAX_NUKE_EXPLOSION_COLORS,
@@ -297,8 +305,10 @@ export class WebGLFrameBuilder {
     const sources: SupplyDisk[] = [];
     const risks: SupplyDisk[] = [];
     let owner = 0;
+    let coreCountry = 0;
     if (me && view && !gameView.inSpawnPhase()) {
       owner = me.smallID();
+      if (gameView.countryMap() !== null) coreCountry = view.coreCountry;
       const r = supplyRanges(me, gameView.numLandTiles());
       const at = (tile: number, radius: number): SupplyDisk => ({
         x: gameView.x(tile),
@@ -310,6 +320,7 @@ export class WebGLFrameBuilder {
         UnitType.City,
         UnitType.Port,
         UnitType.Factory,
+        UnitType.Airport,
       )) {
         if (u.isUnderConstruction()) continue;
         const type = u.type();
@@ -318,19 +329,131 @@ export class WebGLFrameBuilder {
             ? r.city(u.level())
             : type === UnitType.Port
               ? r.port
-              : r.factory;
+              : type === UnitType.Airport
+                ? r.airport
+                : r.factory;
         sources.push(at(u.tile(), radius));
       }
       for (const risk of view.risks) risks.push(at(risk.tile, risk.radius));
+      // Zásobovací cesty: kruhy podél funkční cesty (engine měří vzdálenost
+      // od úsečky, kruhy po třetině dosahu ji věrně napodobí).
+      const range = roadRange(me, gameView.numLandTiles());
+      for (const road of view.roads ?? []) {
+        if (!this.roadActive(gameView, me.smallID(), road)) continue;
+        const ax = gameView.x(road.a);
+        const ay = gameView.y(road.a);
+        const bx = gameView.x(road.b);
+        const by = gameView.y(road.b);
+        const len = Math.hypot(bx - ax, by - ay);
+        const n = Math.max(1, Math.ceil(len / (range / 3)));
+        for (let i = 0; i <= n; i++) {
+          sources.push({
+            x: Math.round(ax + ((bx - ax) * i) / n),
+            y: Math.round(ay + ((by - ay) * i) / n),
+            radius: range,
+          });
+        }
+      }
     }
+    const core = this.overlayFor(
+      gameView,
+      coreCountry,
+      me && view ? (view.roads ?? []) : [],
+    );
     const hatch = supplyLens.hatch;
-    let key = `${owner}${hatch ? "h" : ""}`;
+    let key = `${owner}${hatch ? "h" : ""}c${core?.country ?? 0}`;
     for (const d of sources) key += `|${d.x},${d.y},${d.radius}`;
     key += "#";
     for (const d of risks) key += `|${d.x},${d.y},${d.radius}`;
     if (key === this.supplyKey) return;
     this.supplyKey = key;
-    this.view.updateSupply(owner, sources, risks, hatch);
+    this.view.updateSupply(owner, sources, risks, hatch, core);
+  }
+
+  /**
+   * Nekonečný režim: příznaky polí pro mapu (bit 1 = domovský stát hráče,
+   * bit 2 = nerostné ložisko). Staví se jen při změně domovského státu.
+   */
+  private overlayFor(
+    gameView: GameView,
+    country: number,
+    roads: readonly SupplyRoad[],
+  ): SupplyCore | null {
+    if (!gameView.config().isEndless()) return null;
+    const roadKey = roads.map((r) => `${r.a}-${r.b}`).join(",");
+    const cached = this.overlayCache;
+    if (
+      cached !== null &&
+      cached.country === country &&
+      this.overlayRoads === roadKey
+    ) {
+      return cached;
+    }
+    const minerals = gameView.mineralMap();
+    const raster = new Uint8Array(minerals.raster.length);
+    for (let i = 0; i < raster.length; i++) {
+      if (minerals.raster[i] === 1) raster[i] = 2; // OVERLAY_DEPOSIT
+    }
+    const countries = gameView.countryMap();
+    if (countries !== null && country !== 0) {
+      const c = countries.raster;
+      for (let i = 0; i < raster.length; i++) {
+        if (c[i] === country) raster[i] |= 1; // OVERLAY_CORE
+      }
+    }
+    // Cesty: čára široká dvě pole (bit 4).
+    const w = gameView.width();
+    const h = gameView.height();
+    for (const r of roads) {
+      const ax = gameView.x(r.a);
+      const ay = gameView.y(r.a);
+      const bx = gameView.x(r.b);
+      const by = gameView.y(r.b);
+      const steps = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay)));
+      for (let i = 0; i <= steps; i++) {
+        const x = Math.round(ax + ((bx - ax) * i) / steps);
+        const y = Math.round(ay + ((by - ay) * i) / steps);
+        for (const [ox, oy] of [
+          [0, 0],
+          [1, 0],
+          [0, 1],
+          [1, 1],
+        ]) {
+          const tx = x + ox;
+          const ty = y + oy;
+          if (tx < w && ty < h) raster[ty * w + tx] |= 4; // OVERLAY_ROAD
+        }
+      }
+    }
+    this.overlayCache = { raster, country };
+    this.overlayRoads = roadKey;
+    return this.overlayCache;
+  }
+
+  private overlayCache: SupplyCore | null = null;
+  private overlayRoads = "";
+
+  /** Stejné pravidlo jako isRoadActive v enginu (EndlessSupply). */
+  private roadActive(
+    gameView: GameView,
+    me: number,
+    road: SupplyRoad,
+  ): boolean {
+    if (gameView.ownerID(road.a) !== me) return false;
+    const ax = gameView.x(road.a);
+    const ay = gameView.y(road.a);
+    const bx = gameView.x(road.b);
+    const by = gameView.y(road.b);
+    const n = 10;
+    let owned = 0;
+    for (let i = 0; i <= n; i++) {
+      const t = gameView.ref(
+        Math.round(ax + ((bx - ax) * i) / n),
+        Math.round(ay + ((by - ay) * i) / n),
+      );
+      if (gameView.ownerID(t) === me) owned++;
+    }
+    return owned / (n + 1) >= ENDLESS.roads.minOwnedShare;
   }
 
   /**

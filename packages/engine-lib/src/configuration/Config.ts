@@ -15,6 +15,7 @@ import { assertNever } from "../Util";
 import {
   economyFactor,
   ENDLESS,
+  garrisonTroops,
   overextensionTroopFactor,
   researchBonus,
   researchCost,
@@ -292,6 +293,15 @@ export class Config {
           upgradable: true,
         };
         break;
+      case UnitType.Airport:
+        info = {
+          constructionDuration: this.instantBuild() ? 0 : 8 * 10,
+          upgradable: true,
+        };
+        break;
+      case UnitType.Plane:
+        info = {};
+        break;
       case UnitType.TransportShip:
       case UnitType.SAMMissile:
       case UnitType.AtomBomb:
@@ -332,6 +342,8 @@ export class Config {
     // alliances (see disableAlliances). Falls back to the 5 minute default.
     const m = this._gameConfig.customAllianceDuration;
     if (typeof m === "number" && m > 0) return m * 60 * 10;
+    // Nekonečná říše: spojenectví států je dlouhodobé.
+    if (this.isEndless()) return ENDLESS.diplomacy.allianceMinutes * 60 * 10;
     return 300 * 10; // 5 minutes.
   }
 
@@ -404,6 +416,8 @@ export class Config {
       maxTroops *=
         (1 + researchBonus(player, "conscription")) *
         overextensionTroopFactor(player.overextension());
+      // Vojáci v posádkách nejsou k dispozici.
+      maxTroops = Math.max(0, maxTroops - garrisonTroops(player));
     }
 
     // The tutorial's nation and tribe never spend troops on attacks: at their

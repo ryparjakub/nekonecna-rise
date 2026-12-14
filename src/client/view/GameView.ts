@@ -25,6 +25,8 @@ import {
 } from "@openfront/engine-api/game/ReadViews";
 import { ClientID, GameID } from "@openfront/engine-api/Schemas";
 import { Config } from "@openfront/engine-lib/configuration/Config";
+import { CountryMap, countryMap } from "@openfront/engine-lib/game/Countries";
+import { MineralMap, mineralMap } from "@openfront/engine-lib/game/Minerals";
 import { unpackMotionPlans } from "@openfront/engine-lib/game/MotionPlans";
 import {
   PackedUnitUpdateDecoder,
@@ -1009,6 +1011,16 @@ export class GameView implements GameLike {
 
   numLandTiles(): number {
     return this._map.numLandTiles();
+  }
+
+  /** Skutečné státy mapy (Nekonečná říše), nebo null. */
+  countryMap(): CountryMap | null {
+    return countryMap(this._map);
+  }
+
+  /** Nerostná ložiska (nekonečný režim). */
+  mineralMap(): MineralMap {
+    return mineralMap(this._map);
   }
   waterVersion(): number {
     return this._map.waterVersion();

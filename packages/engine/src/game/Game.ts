@@ -2,7 +2,9 @@ import {
   ActiveResearch,
   ResearchId,
   ResearchLevels,
+  Garrison,
   SecessionRisk,
+  SupplyRoad,
 } from "@openfront/engine-api/game/Endless";
 import { GameMap, TileRef } from "@openfront/engine-api/game/GameMap";
 import {
@@ -119,6 +121,12 @@ export interface UnitParamsMap {
   };
 
   [UnitType.Factory]: Record<string, never>;
+
+  [UnitType.Airport]: Record<string, never>;
+
+  [UnitType.Plane]: {
+    targetUnit: Unit;
+  };
 
   [UnitType.MissileSilo]: Record<string, never>;
 
@@ -373,6 +381,15 @@ export interface Player extends PlayerLike {
   unrestTrend(): number;
   secessionRisks(): readonly SecessionRisk[];
   setUnrestOutlook(trend: number, risks: SecessionRisk[]): void;
+  /** Domovský stát (index v mřížce států, 0 = žádný): vždy zásobený. */
+  coreCountry(): number;
+  setCoreCountry(country: number): void;
+  /** Posádky v ohrožených oblastech (vojáci mimo armádu). */
+  garrisons(): readonly Garrison[];
+  setGarrisons(garrisons: Garrison[]): void;
+  /** Zásobovací cesty. */
+  roads(): readonly SupplyRoad[];
+  setRoads(roads: SupplyRoad[]): void;
   /** Dlaždice na pozici index (0 ≤ index < numTilesOwned) pro náhodný vzorek. */
   tileAt(index: number): TileRef;
 

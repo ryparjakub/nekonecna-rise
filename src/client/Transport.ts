@@ -101,6 +101,23 @@ export class SendResearchIntentEvent implements GameEvent {
 /** Nekonečný režim: zaplatit za uklidnění nepokojů. */
 export class SendCalmUnrestIntentEvent implements GameEvent {}
 
+/** Nekonečný režim: nástroj tažením (opevnit hranici, zásobovací cesta). */
+export class SendDragToolIntentEvent implements GameEvent {
+  constructor(
+    public readonly tool: "fortify" | "road",
+    public readonly from: TileRef,
+    public readonly to: TileRef,
+  ) {}
+}
+
+/** Nekonečný režim: posádka v ohrožené oblasti (troops 0 = rozpustit). */
+export class SendGarrisonIntentEvent implements GameEvent {
+  constructor(
+    public readonly tile: TileRef,
+    public readonly troops: number,
+  ) {}
+}
+
 export class SendAllianceRejectIntentEvent implements GameEvent {
   constructor(public readonly requestor: PlayerView) {}
 }
@@ -354,6 +371,21 @@ export class Transport {
     );
     this.subscribe(SendCalmUnrestIntentEvent, () =>
       this.sendIntent({ type: "calm_unrest" }),
+    );
+    this.subscribe(SendDragToolIntentEvent, (e) =>
+      this.sendIntent({
+        type: "drag_tool",
+        tool: e.tool,
+        from: e.from,
+        to: e.to,
+      }),
+    );
+    this.subscribe(SendGarrisonIntentEvent, (e) =>
+      this.sendIntent({
+        type: "garrison",
+        tile: e.tile,
+        troops: Math.max(0, Math.round(e.troops)),
+      }),
     );
     this.subscribe(SendResearchIntentEvent, (e) =>
       this.sendIntent({ type: "research", research: e.research }),

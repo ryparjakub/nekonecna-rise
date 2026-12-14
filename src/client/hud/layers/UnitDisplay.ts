@@ -171,6 +171,7 @@ export class UnitDisplay extends LitElement implements Controller {
   private _cities = 0;
   private _warships = 0;
   private _factories = 0;
+  private _airports = 0;
   private _missileSilo = 0;
   private _port = 0;
   private _defensePost = 0;
@@ -780,6 +781,7 @@ export class UnitDisplay extends LitElement implements Controller {
     this._defensePost = player.totalUnitLevels(UnitType.DefensePost);
     this._samLauncher = player.totalUnitLevels(UnitType.SAMLauncher);
     this._factories = player.totalUnitLevels(UnitType.Factory);
+    this._airports = player.totalUnitLevels(UnitType.Airport);
     this._warships = player.totalUnitLevels(UnitType.Warship);
     // Most ticks change nothing the bar shows: it draws again only when
     // something did since it last drew, or while a tooltip (with its live
@@ -808,6 +810,7 @@ export class UnitDisplay extends LitElement implements Controller {
       this.uiState?.ghostStructure,
       this._cities,
       this._factories,
+      this._airports,
       this._port,
       this._defensePost,
       this._missileSilo,
@@ -880,6 +883,14 @@ export class UnitDisplay extends LitElement implements Controller {
               UnitType.Port,
               "port",
               this.getHotkey("buildPort", "Digit3"),
+              needs,
+            )}
+            ${this.renderUnitItem(
+              "airport",
+              this._airports,
+              UnitType.Airport,
+              "airport",
+              this.getHotkey("buildAirport", "KeyV"),
               needs,
             )}
             ${this.renderUnitItem(

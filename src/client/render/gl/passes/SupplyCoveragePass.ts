@@ -29,6 +29,21 @@ export interface SupplyDisk {
   radius: number;
 }
 
+/** Domovský stát místního hráče: jeho pole jsou zásobená vždy. */
+export interface SupplyCore {
+  /**
+   * Příznaky pro každé pole: bit 1 = domovský stát místního hráče,
+   * bit 2 = nerostné ložisko.
+   */
+  raster: Uint8Array;
+  /** Domovský stát (0 = žádný; pak se bit 1 nečte). */
+  country: number;
+}
+
+export const OVERLAY_CORE = 1;
+export const OVERLAY_DEPOSIT = 2;
+export const OVERLAY_ROAD = 4;
+
 /** Per-instance data (4 floats): tileX, tileY, radius, kind (0 zdroj, 1 riziko). */
 const FLOATS_PER_INSTANCE = 4;
 

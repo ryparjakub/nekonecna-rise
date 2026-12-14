@@ -48,6 +48,22 @@ export interface SecessionRisk {
   radius: number;
 }
 
+/**
+ * Posádka: vojáci odvelení do ohrožené oblasti (dlaždice `tile`, poloměr
+ * `radius`), aby potlačili vzpouru. Jsou mimo armádu a stojí zlato.
+ */
+export interface Garrison {
+  tile: number;
+  radius: number;
+  troops: number;
+}
+
+/** Zásobovací cesta: úsečka z dlaždice `a` do `b` (stavěná od `a`). */
+export interface SupplyRoad {
+  a: number;
+  b: number;
+}
+
 export interface EndlessPlayerView {
   research: ResearchLevels;
   active: ActiveResearch | null;
@@ -71,6 +87,12 @@ export interface EndlessPlayerView {
   unrestTrend: number;
   /** Oblasti, které se odtrhnou při příští krizi (prázdné, když nehrozí). */
   risks: SecessionRisk[];
+  /** Domovský stát (index v mřížce států mapy, 0 = žádný): vždy zásobený. */
+  coreCountry: number;
+  /** Posádky v ohrožených oblastech. */
+  garrisons: Garrison[];
+  /** Zásobovací cesty. */
+  roads: SupplyRoad[];
 }
 
 /**

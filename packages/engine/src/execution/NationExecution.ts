@@ -10,6 +10,7 @@ import {
   UnitType,
 } from "@openfront/engine-api/game/GameTypes";
 import { GameID } from "@openfront/engine-api/Schemas";
+import { countryMap } from "@openfront/engine-lib/game/Countries";
 import { PseudoRandom } from "@openfront/engine-lib/PseudoRandom";
 import {
   VersionedSchema,
@@ -326,6 +327,22 @@ export class NationExecution implements Execution {
 
   private randomSpawnLand(): TileRef | null {
     if (this.nation.spawnCell === undefined) throw new Error("not initialized");
+
+    // Nekonečná říše se státy: bod z manifestu leží uvnitř vlastního státu
+    // a SpawnExecution z něj vezme celý stát.
+    const countries = countryMap(this.mg.map());
+    if (countries !== null && this.mg.config().isEndless()) {
+      const { x, y } = this.nation.spawnCell;
+      if (this.mg.isValidCoord(x, y)) {
+        const tile = this.mg.ref(x, y);
+        if (
+          countries.countryAt(tile) ===
+          countries.indexOf(this.nation.playerInfo.name)
+        ) {
+          return tile;
+        }
+      }
+    }
 
     const delta = 25;
     let tries = 0;

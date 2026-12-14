@@ -30,6 +30,12 @@ const PATHS = {
   map: svg`<path d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20zM9 4v13.5M15 6.5V20"/>`,
   settings: svg`<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>`,
   help: svg`<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.4 2.3c-.6.3-.9.8-.9 1.5v.7M12 17v.01"/>`,
+  garrison: svg`<path d="M12 3l8 3v6c0 4.6-3.4 8-8 9-4.6-1-8-4.4-8-9V6z"/><path d="M9 9l6 6M15 9l-6 6"/>`,
+  troops: svg`<circle cx="12" cy="6.5" r="2.8"/><path d="M6.5 21v-5.5a5.5 5.5 0 0 1 11 0V21M9.5 21v-4M14.5 21v-4"/>`,
+  plane: svg`<path d="M12 2.5c-.9 0-1.4.8-1.4 1.8v5.2L3 14v2l7.6-2.3v4.1l-2.3 1.8v1.6l3.7-1.1 3.7 1.1v-1.6l-2.3-1.8v-4.1L21 16v-2l-7.6-4.5V4.3c0-1-.5-1.8-1.4-1.8z"/>`,
+  plus: svg`<path d="M12 5v14M5 12h14"/>`,
+  minus: svg`<path d="M5 12h14"/>`,
+  check: svg`<path d="M4.5 12.5l5 5L20 7"/>`,
   book: svg`<path d="M4 4.5A1.5 1.5 0 0 1 5.5 3H20v16H5.5A1.5 1.5 0 0 0 4 20.5zM4 20.5A1.5 1.5 0 0 0 5.5 22H20v-3M8 7h8"/>`,
 } satisfies Record<string, SVGTemplateResult>;
 

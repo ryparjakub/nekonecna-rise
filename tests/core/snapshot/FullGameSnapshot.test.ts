@@ -197,7 +197,8 @@ describe.each(VARIANTS)("full game snapshots: %s", (_, overrides) => {
       // Runs during the spawn phase and finishes inside init, so it is never
       // alive at a tick boundary. BasicExecutions.test.ts covers it directly.
       // CrowdControl needs a crowdControl game; CrowdControlExecution.test.ts.
-      // Endless, Research a CalmUnrest potřebují nekonečný režim; pokrývá
+      // Endless, Research, CalmUnrest, Garrison, Airport a Plane potřebují
+      // nekonečný režim; pokrývá
       // je Endless.test.ts (včetně uložení a obnovení).
       const neverStored = new Set([
         "Pause",
@@ -205,6 +206,10 @@ describe.each(VARIANTS)("full game snapshots: %s", (_, overrides) => {
         "Endless",
         "Research",
         "CalmUnrest",
+        "Garrison",
+        "Airport",
+        "Plane",
+        "DragTool",
       ]);
       const missing = EXECUTION_SNAPSHOT_TYPES.map((t) => t.name).filter(
         (name) => !reference.execTypes.has(name) && !neverStored.has(name),

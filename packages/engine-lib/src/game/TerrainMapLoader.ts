@@ -10,6 +10,12 @@ import {
   MapMetadata,
   Nation,
 } from "@openfront/engine-api/game/MapFiles";
+import {
+  CountryMap,
+  decodeCountryRaster,
+  halveCountryRaster,
+  setCountryMap,
+} from "./Countries";
 import { GameMapImpl } from "./GameMapImpl";
 
 export type TerrainMapData = {
@@ -52,6 +58,23 @@ export async function loadTerrainMap(files: MapFiles): Promise<TerrainMapData> {
           manifest.map16x,
           bin(files.map16xBin, "map16x.bin"),
         );
+
+  if (manifest.countries !== undefined) {
+    // Jména bere ještě před případným zmenšením souřadnic níže.
+    const { width, height } = manifest.map;
+    const full = decodeCountryRaster(manifest.countries.raster, width * height);
+    const raster =
+      mapSize === GameMapSize.Normal
+        ? full
+        : halveCountryRaster(full, width, height);
+    setCountryMap(
+      gameMap,
+      new CountryMap(
+        raster,
+        manifest.nations.map((n) => n.name),
+      ),
+    );
+  }
 
   if (mapSize === GameMapSize.Compact) {
     manifest.nations.forEach((nation) => {

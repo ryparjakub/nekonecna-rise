@@ -6,6 +6,7 @@ import {
   SpawnArea,
 } from "@openfront/engine-api/game/GameTypes";
 import { GameID } from "@openfront/engine-api/Schemas";
+import { countryMap } from "@openfront/engine-lib/game/Countries";
 import { PseudoRandom } from "@openfront/engine-lib/PseudoRandom";
 import { zNum, zRandom } from "@openfront/engine-lib/snapshot/SnapshotType";
 import { simpleHash } from "@openfront/engine-lib/Util";
@@ -91,6 +92,8 @@ export class SpawnExecution implements Execution {
       return;
     }
 
+    if (this.spawnCountry(player)) return;
+
     const prevTiles = Array.from(player.tiles());
     prevTiles.forEach((t) => player.relinquish(t));
     const spawn = this.getSpawn(
@@ -127,6 +130,102 @@ export class SpawnExecution implements Execution {
     }
   }
 
+  /**
+   * Nekonečná říše na mapě se skutečnými státy: národ začíná s celým svým
+   * státem a hráč si stát vybere kliknutím (převezme ho i s územím; národ,
+   * kterému patřil, tím zanikne). Vrací false, když se spawn řeší postaru
+   * (mapa bez států, klik mimo stát, náhodný spawn).
+   */
+  private spawnCountry(player: Player): boolean {
+    const countries = countryMap(this.mg.map());
+    if (countries === null || !this.mg.config().isEndless()) return false;
+    const human = this.playerInfo.playerType === PlayerType.Human;
+    const country = human
+      ? this.tile === undefined
+        ? 0
+        : countries.countryAt(this.tile)
+      : countries.indexOf(this.playerInfo.name);
+    if (country === 0) return false;
+    // Národ se státem už nepřeskakuje jinam.
+    if (!human && player.hasSpawned()) return true;
+
+    // Hráč, který si vybírá znovu, vrátí předchozí stát jeho národu.
+    const previous = player.coreCountry();
+    if (previous !== 0 && previous !== country) {
+      const owner = this.countryNation(countries.nameOf(previous));
+      for (const t of Array.from(player.tiles())) {
+        if (owner !== null && countries.countryAt(t) === previous) {
+          owner.conquer(t);
+        } else {
+          player.relinquish(t);
+        }
+      }
+    } else if (previous === 0) {
+      for (const t of Array.from(player.tiles())) player.relinquish(t);
+    }
+
+    const tiles = countries
+      .tilesOf(country)
+      .filter((t) => this.mg.isLand(t) && !this.mg.isImpassable(t));
+    let center: TileRef | undefined;
+    for (const t of tiles) {
+      const owner = this.mg.owner(t);
+      // Národ bere volnou zem a kmeny, ne jiné státy; hráč převezme i území
+      // národa.
+      if (
+        owner.isPlayer() &&
+        (owner === player || (!human && owner.type() !== PlayerType.Bot))
+      ) {
+        if (owner === player) center ??= t;
+        continue;
+      }
+      player.conquer(t);
+      center ??= t;
+    }
+    if (center === undefined) {
+      console.warn(`SpawnExecution: ${this.playerInfo.name} has no land left`);
+      return true;
+    }
+    if (human && this.tile !== undefined) {
+      center = this.tile;
+    } else if (!human && this.tile !== undefined) {
+      // Hlavní město u bodu z manifestu, pokud leží ve vlastním státě.
+      if (countries.countryAt(this.tile) === country) center = this.tile;
+    }
+    player.setCoreCountry(country);
+
+    if (!player.hasSpawned()) {
+      this.mg.addExecution(new PlayerExecution(player));
+    }
+    player.setSpawnTile(center);
+    this.mg.stats().recordSpawnTile(player, center);
+
+    if (
+      this.mg.config().gameConfig().gameType === GameType.Singleplayer &&
+      human
+    ) {
+      this.mg.endSpawnPhase();
+    }
+    return true;
+  }
+
+  /** Pole patří některému státu (náhodný spawn kmenů ho vynechá). */
+  private inCountry(tile: TileRef): boolean {
+    if (!this.mg.config().isEndless()) return false;
+    return (countryMap(this.mg.map())?.countryAt(tile) ?? 0) !== 0;
+  }
+
+  /** Národ státu daného jména, pokud ve hře je. */
+  private countryNation(name: string | undefined): Player | null {
+    if (name === undefined) return null;
+    return (
+      this.mg
+        .allPlayers()
+        .find((p) => p.type() === PlayerType.Nation && p.name() === name) ??
+      null
+    );
+  }
+
   isActive(): boolean {
     return this.active;
   }
@@ -157,7 +256,8 @@ export class SpawnExecution implements Execution {
       if (
         !this.mg.isLand(center) ||
         this.mg.hasOwner(center) ||
-        this.mg.isBorder(center)
+        this.mg.isBorder(center) ||
+        this.inCountry(center)
       ) {
         continue;
       }

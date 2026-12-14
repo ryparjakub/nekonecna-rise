@@ -33,6 +33,9 @@ uniform sampler2D uSupplyTex;      // RG8 — nekonečný režim: R = zásobeno,
 uniform uint uSupplyOwner;         // smallID místního hráče; 0 = nekreslit
 uniform float uSupplyPulse;        // 0–1, blikání ohrožených oblastí
 uniform int uSupplyHatch;          // 1 = šrafovat nezásobené území
+uniform highp usampler2D uCountryTex; // R8UI — příznaky: 1 = domovský stát, 2 = ložisko
+uniform uint uCoreCountry;         // 1 = hráč má domovský stát; 0 = žádný
+uniform int uHasOverlay;           // 1 = uCountryTex je nahraná
 
 in vec2 vWorldPos;
 out vec4 fragColor;
@@ -144,8 +147,24 @@ void main() {
       int d = (tc.x + (int(uMapSize.y) - tc.y)) % 4;
       vec3 risk = d < 2 ? vec3(1.0, 0.1, 0.05) : vec3(0.5, 0.0, 0.0);
       color.rgb = mix(color.rgb, risk, 0.3 + 0.65 * uSupplyPulse);
-    } else if (uSupplyHatch == 1 && supply.r < 0.5 && (tc.x + tc.y) % 7 < 2) {
+    } else if (uSupplyHatch == 1 && supply.r < 0.5 && (tc.x + tc.y) % 7 < 2 &&
+               (uCoreCountry == 0u ||
+                (texelFetch(uCountryTex, tc, 0).r & 1u) == 0u)) {
       color.rgb = mix(color.rgb, vec3(0.9, 0.12, 0.08), 0.65);
+    }
+  }
+
+  // Nekonečný režim: nerostné ložisko = zlaté tečky i přes barvu území,
+  // zásobovací cesta = hnědá čárkovaná čára.
+  if (uHasOverlay == 1) {
+    uint flags = texelFetch(uCountryTex, tc, 0).r;
+    if ((flags & 2u) != 0u) {
+      bool dot = (tc.x % 3 == 1) && (tc.y % 3 == 1);
+      color.rgb = mix(color.rgb, vec3(1.0, 0.82, 0.18), dot ? 0.9 : 0.18);
+    }
+    if ((flags & 4u) != 0u) {
+      bool dash = ((tc.x + tc.y) / 3) % 3 != 2;
+      color.rgb = mix(color.rgb, dash ? vec3(0.42, 0.27, 0.12) : vec3(0.85, 0.7, 0.45), 0.92);
     }
   }
 

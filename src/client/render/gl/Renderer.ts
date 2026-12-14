@@ -59,7 +59,11 @@ import { SpawnOverlayPass } from "./passes/SpawnOverlayPass";
 import { SpiralRibbonPass } from "./passes/SpiralRibbonPass";
 import { StructureLevelPass } from "./passes/StructureLevelPass";
 import { StructurePass } from "./passes/StructurePass";
-import { SupplyCoveragePass, SupplyDisk } from "./passes/SupplyCoveragePass";
+import {
+  SupplyCore,
+  SupplyCoveragePass,
+  SupplyDisk,
+} from "./passes/SupplyCoveragePass";
 import { TerrainPass } from "./passes/TerrainPass";
 import { TerritoryPass } from "./passes/TerritoryPass";
 import { TrailPass } from "./passes/TrailPass";
@@ -1017,12 +1021,15 @@ export class GPURenderer {
     sources: readonly SupplyDisk[],
     risks: readonly SupplyDisk[],
     hatch: boolean,
+    core: SupplyCore | null = null,
   ): void {
     this.supplyCoveragePass.update(owner, sources, risks);
+    if (core !== null) this.terrainPass.setOverlay(core.raster);
     this.territoryPass.setSupply(
       this.supplyCoveragePass.getCoverageTex(),
       owner,
       hatch,
+      core,
     );
   }
 

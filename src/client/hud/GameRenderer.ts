@@ -190,6 +190,7 @@ export function createRenderer(
   }
   empirePanel.eventBus = eventBus;
   empirePanel.game = game;
+  empirePanel.transformHandler = transformHandler;
 
   const gameRightSidebar = document.querySelector(
     "game-right-sidebar",

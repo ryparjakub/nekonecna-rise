@@ -168,6 +168,18 @@ const mapInfoShape = {
     .record(z.string().regex(/^[0-9]+$/), z.array(SpawnAreaSchema).min(1))
     .optional()
     .describe("Spawn rectangles per team count."),
+  countries: z
+    .strictObject({
+      raster: z
+        .string()
+        .describe(
+          "Base64 RLE (value, length varints) of a country index per tile of map.bin: 0 none, i = nations[i - 1].",
+        ),
+    })
+    .optional()
+    .describe(
+      "Real countries (Nekonečná říše): each nation starts owning its country.",
+    ),
   layers: z
     .array(MapLayerSchema)
     .refine((layers) => unique(layers.map((l) => l.id)), {

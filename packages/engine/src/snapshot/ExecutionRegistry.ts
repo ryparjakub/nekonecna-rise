@@ -1,4 +1,8 @@
 // Every entry is `<ClassName>Snapshot`, exported next to its class.
+import {
+  AirportExecutionSnapshot,
+  PlaneExecutionSnapshot,
+} from "../execution/AirportExecution";
 import { AllianceExtensionExecutionSnapshot } from "../execution/alliance/AllianceExtensionExecution";
 import { AllianceRejectExecutionSnapshot } from "../execution/alliance/AllianceRejectExecution";
 import { AllianceRequestExecutionSnapshot } from "../execution/alliance/AllianceRequestExecution";
@@ -14,11 +18,13 @@ import { DeleteUnitExecutionSnapshot } from "../execution/DeleteUnitExecution";
 import { DonateGoldExecutionSnapshot } from "../execution/DonateGoldExecution";
 import { DonateTroopsExecutionSnapshot } from "../execution/DonateTroopExecution";
 import { DoomsdayClockExecutionSnapshot } from "../execution/DoomsdayClockExecution";
+import { DragToolExecutionSnapshot } from "../execution/DragToolExecution";
 import { EmbargoAllExecutionSnapshot } from "../execution/EmbargoAllExecution";
 import { EmbargoExecutionSnapshot } from "../execution/EmbargoExecution";
 import { EmojiExecutionSnapshot } from "../execution/EmojiExecution";
 import { EndlessExecutionSnapshot } from "../execution/EndlessExecution";
 import { FactoryExecutionSnapshot } from "../execution/FactoryExecution";
+import { GarrisonExecutionSnapshot } from "../execution/GarrisonExecution";
 import { MarkDisconnectedExecutionSnapshot } from "../execution/MarkDisconnectedExecution";
 import { MirvExecutionSnapshot } from "../execution/MIRVExecution";
 import { MissileSiloExecutionSnapshot } from "../execution/MissileSiloExecution";
@@ -90,6 +96,10 @@ export const EXECUTION_SNAPSHOT_TYPES = [
   RecomputeRailClusterExecutionSnapshot,
   ResearchExecutionSnapshot,
   CalmUnrestExecutionSnapshot,
+  GarrisonExecutionSnapshot,
+  DragToolExecutionSnapshot,
+  AirportExecutionSnapshot,
+  PlaneExecutionSnapshot,
   RetreatExecutionSnapshot,
   SAMLauncherExecutionSnapshot,
   SAMMissileExecutionSnapshot,

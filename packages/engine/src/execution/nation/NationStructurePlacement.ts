@@ -4,6 +4,7 @@ import {
   PlayerType,
   UnitType,
 } from "@openfront/engine-api/game/GameTypes";
+import { mineralMap } from "@openfront/engine-lib/game/Minerals";
 import { PseudoRandom } from "@openfront/engine-lib/PseudoRandom";
 import { assertNever } from "@openfront/engine-lib/Util";
 import { Game, Player, Unit } from "../../game/Game";
@@ -55,6 +56,17 @@ export class NationStructurePlacement {
       type === UnitType.Port
         ? this.randCoastalTileArray(25)
         : randTerritoryTileArray(this.random, this.game, this.player, 25);
+    // Nekonečný režim: středy vlastních ložisek jsou vždy mezi kandidáty
+    // na továrnu (náhodný vzorek by je snadno minul).
+    if (
+      type === UnitType.Factory &&
+      this.game.config().gameConfig().endless === true
+    ) {
+      const me = this.player.smallID();
+      for (const c of mineralMap(this.game.map()).centers) {
+        if (this.game.ownerID(c) === me) tiles.push(c);
+      }
+    }
     if (tiles.length === 0) return null;
     const valueFunction = this.structureSpawnTileValue(type, coverLand);
     if (valueFunction === null) return null;
@@ -156,6 +168,7 @@ export class NationStructurePlacement {
   ): ((tile: TileRef) => number) | null {
     switch (type) {
       case UnitType.City:
+      case UnitType.Airport:
         return this.cityValue();
       case UnitType.MissileSilo:
         return this.missileSiloValue();
@@ -257,8 +270,16 @@ export class NationStructurePlacement {
       player.units(UnitType.City).map((u) => u.tile()),
     );
 
+    // Nekonečný režim: továrna na nerostném ložisku vydělává mnohem víc.
+    const minerals =
+      game.config().gameConfig().endless === true
+        ? mineralMap(game.map())
+        : null;
+
     return (tile) => {
       let w = 0;
+
+      if (minerals?.isDeposit(tile)) w += 1000;
 
       // Prefer higher elevations
       w += game.magnitude(tile);

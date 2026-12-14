@@ -17,6 +17,7 @@ import {
   UnitType,
 } from "@openfront/engine-api/game/GameTypes";
 import { GameUpdateType } from "@openfront/engine-api/game/GameUpdates";
+import { supplyRanges } from "@openfront/engine-lib/configuration/EndlessRules";
 import {
   classifyNukeAllianceWarning,
   listNukeBreakAlliance,
@@ -1064,6 +1065,10 @@ export class BuildPreviewController implements Controller {
         return this.game.config().nukeMagnitudes(u.type).outer;
       case UnitType.Factory:
         return this.game.config().trainStationMaxRange();
+      case UnitType.Airport: {
+        const me = this.game.myPlayer();
+        return me ? supplyRanges(me, this.game.numLandTiles()).airport : 0;
+      }
       case UnitType.DefensePost:
         return this.game.config().defensePostRange();
       default:

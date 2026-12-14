@@ -53,7 +53,9 @@ export type Intent =
   | CrowdControlIntent
   | SetLobbyMapIntent
   | ResearchIntent
-  | CalmUnrestIntent;
+  | CalmUnrestIntent
+  | GarrisonIntent
+  | DragToolIntent;
 
 export type AttackIntent = z.infer<typeof AttackIntentSchema>;
 export type CancelAttackIntent = z.infer<typeof CancelAttackIntentSchema>;
@@ -96,6 +98,8 @@ export type SetLobbyScenarioIntent = z.infer<
 export type CrowdControlIntent = z.infer<typeof CrowdControlIntentSchema>;
 export type ResearchIntent = z.infer<typeof ResearchIntentSchema>;
 export type CalmUnrestIntent = z.infer<typeof CalmUnrestIntentSchema>;
+export type GarrisonIntent = z.infer<typeof GarrisonIntentSchema>;
+export type DragToolIntent = z.infer<typeof DragToolIntentSchema>;
 export type SetLobbyMapIntent = z.infer<typeof SetLobbyMapIntentSchema>;
 
 export type Turn = z.infer<typeof TurnSchema>;
@@ -554,6 +558,21 @@ export const CalmUnrestIntentSchema = z.object({
   type: z.literal("calm_unrest"),
 });
 
+// Nekonečný režim: nástroj tažením (opevnit hranici, zásobovací cesta).
+export const DragToolIntentSchema = z.object({
+  type: z.literal("drag_tool"),
+  tool: z.enum(["fortify", "road"]),
+  from: zb.uint(),
+  to: zb.uint(),
+});
+
+// Nekonečný režim: posádka v ohrožené oblasti (troops 0 = rozpustit).
+export const GarrisonIntentSchema = z.object({
+  type: z.literal("garrison"),
+  tile: zb.uint(),
+  troops: zb.uint(),
+});
+
 export const CancelAttackIntentSchema = z.object({
   type: z.literal("cancel_attack"),
   attackID: z.string(),
@@ -772,6 +791,8 @@ export const IntentSchema = z.compile(
     SetLobbyMapIntentSchema,
     ResearchIntentSchema,
     CalmUnrestIntentSchema,
+    GarrisonIntentSchema,
+    DragToolIntentSchema,
   ]),
 );
 

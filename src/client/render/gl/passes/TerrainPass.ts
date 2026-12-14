@@ -39,6 +39,8 @@ export class TerrainPass {
   // Scratch RGBA buffer for rect sub-uploads; grown as needed and reused
   // across applyTerrainRects calls.
   private rgbaScratch = new Uint8Array(0);
+  /** Nekonečný režim: příznaky polí (bit 2 = nerostné ložisko). */
+  private overlay: Uint8Array | null = null;
 
   constructor(
     private gl: WebGL2RenderingContext,
@@ -94,13 +96,54 @@ export class TerrainPass {
       this.mapH,
       gl.RGBA,
       gl.UNSIGNED_BYTE,
-      buildTerrainRGBA(
-        this.terrainSource(),
-        this.mapW,
-        this.mapH,
-        terrainColors,
-      ),
+      this.bake(this.terrainSource()),
     );
+  }
+
+  /** Barvy terénu; na nerostných ložiscích zlaté tečky. */
+  private bake(terrainBytes: Uint8Array): Uint8Array {
+    const px = buildTerrainRGBA(
+      terrainBytes,
+      this.mapW,
+      this.mapH,
+      this.terrainColors,
+    );
+    const o = this.overlay;
+    if (o === null) return px;
+    const w = this.mapW;
+    for (let i = 0; i < o.length; i++) {
+      if ((o[i] & 2) === 0) continue;
+      const x = i % w;
+      const y = (i - x) / w;
+      const dot = x % 3 === 1 && y % 3 === 1;
+      const k = dot ? 0.9 : 0.25;
+      const j = i * 4;
+      px[j] = Math.round(px[j] + (255 - px[j]) * k);
+      px[j + 1] = Math.round(px[j + 1] + (209 - px[j + 1]) * k);
+      px[j + 2] = Math.round(px[j + 2] + (46 - px[j + 2]) * k);
+    }
+    return px;
+  }
+
+  /**
+   * Nekonečný režim: příznaky polí (ložiska). Při změně se terén přepeče.
+   */
+  setOverlay(overlay: Uint8Array): void {
+    if (overlay === this.overlay) return;
+    const had = this.overlay;
+    this.overlay = overlay;
+    // Stejná ložiska (jiný jen domovský stát) = terén se nemění.
+    if (had !== null && had.length === overlay.length) {
+      let same = true;
+      for (let i = 0; i < had.length; i++) {
+        if ((had[i] & 2) !== (overlay[i] & 2)) {
+          same = false;
+          break;
+        }
+      }
+      if (same) return;
+    }
+    this.setTerrainColors(this.terrainColors);
   }
 
   /**

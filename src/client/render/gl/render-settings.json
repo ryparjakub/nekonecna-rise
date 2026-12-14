@@ -122,7 +122,7 @@
     "railThickness": 1
   },
   "structure": {
-    "iconSize": 60,
+    "iconSize": 42,
     "dotsZoomThreshold": 1.2,
     "dotScale": 0.3,
     "iconScaleFactorZoomedOut": 3,
@@ -151,7 +151,8 @@
       "Missile Silo": {
         "scale": 1.55,
         "iconFill": 0.85
-      }
+      },
+      "Airport": { "scale": 1.15, "iconFill": 0.8 }
     },
     "highlightOutlineWidth": 0.04,
     "highlightDimAlpha": 0.3,

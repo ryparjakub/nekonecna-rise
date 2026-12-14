@@ -16,6 +16,8 @@ import { GameID } from "@openfront/engine-api/Schemas";
 import {
   ENDLESS,
   eraForGdp,
+  garrisonStrength,
+  garrisonUpkeepPerMinute,
   overextension,
   researchCost,
   unrestRates,
@@ -24,6 +26,7 @@ import {
   resolveTribeNameData,
   TribeNameData,
 } from "@openfront/engine-lib/execution/utils/TribeNames";
+import { countryMap } from "@openfront/engine-lib/game/Countries";
 import { PseudoRandom } from "@openfront/engine-lib/PseudoRandom";
 import {
   zInt,
@@ -32,7 +35,7 @@ import {
 } from "@openfront/engine-lib/snapshot/SnapshotType";
 import { simpleHash } from "@openfront/engine-lib/Util";
 import { z } from "zod";
-import { isTileSupplied } from "../game/EndlessSupply";
+import { isCoreTile, isTileSupplied } from "../game/EndlessSupply";
 import { Execution, Game, Player } from "../game/Game";
 import { execSnapshotType } from "../snapshot/ExecutionSnapshot";
 import type {
@@ -40,6 +43,7 @@ import type {
   SnapshotReader,
   SnapshotWriter,
 } from "../snapshot/SnapshotContext";
+import { disbandLostGarrisons } from "./GarrisonExecution";
 import { NationExecution } from "./NationExecution";
 import { PlayerExecution } from "./PlayerExecution";
 import { canStartResearch, startResearch } from "./ResearchExecution";
@@ -78,6 +82,8 @@ export class EndlessExecution implements Execution {
   /** Státy vzniklé odtržením (smallID). */
   private rebels = new Set<number>();
   private secessions = 0;
+  /** Počáteční spojenectví sousedních států už vznikla. */
+  private alliancesFormed = false;
 
   constructor(private gameID: GameID) {
     this.random = new PseudoRandom(simpleHash(gameID) + 7919);
@@ -91,6 +97,10 @@ export class EndlessExecution implements Execution {
     const mg = this.mg;
     if (mg === null) return;
     const u = ENDLESS.unrest;
+    if (!this.alliancesFormed && !mg.inSpawnPhase()) {
+      this.alliancesFormed = true;
+      this.formInitialAlliances(mg);
+    }
     const players = mg.players();
     for (const p of players) {
       const active = p.activeResearch();
@@ -128,19 +138,23 @@ export class EndlessExecution implements Execution {
     const n = p.numTilesOwned();
     if (n === 0) return;
     const land = mg.numLandTiles();
-    const overext = overextension(p, land);
+    this.garrisonUpkeep(mg, p);
 
     const k = Math.min(u.samples, n);
     let ok = 0;
+    let core = 0;
     const unsupplied: TileRef[] = [];
     for (let i = 0; i < k; i++) {
       const tile = p.tileAt(this.random.nextInt(0, n));
+      if (isCoreTile(mg, p, tile)) core++;
       if (isTileSupplied(mg, p, tile)) {
         ok++;
       } else {
         unsupplied.push(tile);
       }
     }
+    // Správu zatěžuje jen území mimo domovský stát (odhad ze vzorku).
+    const overext = overextension(p, land, n - Math.round((n * core) / k));
     const supplied = p.supplied() * (1 - u.smoothing) + (ok / k) * u.smoothing;
     p.setSupplyStats(supplied, overext);
     this.economy(mg, p);
@@ -157,6 +171,33 @@ export class EndlessExecution implements Execution {
     if (p.unrest() >= u.secessionAt) {
       this.secede(mg, p);
     }
+  }
+
+  /**
+   * Posádky: ztracené oblasti se rozpustí (vojáci se vrátí), za ostatní se
+   * platí žold z pokladny.
+   */
+  private garrisonUpkeep(mg: Game, p: Player): void {
+    disbandLostGarrisons(mg, p);
+    const perMinute = garrisonUpkeepPerMinute(p);
+    if (perMinute <= 0) return;
+    const cost = BigInt(
+      Math.round(
+        (perMinute * ENDLESS.unrest.evalEveryTicks) / TICKS_PER_MINUTE,
+      ),
+    );
+    p.removeGold(cost < p.gold() ? cost : p.gold());
+  }
+
+  /** Leží dlaždice v oblasti plně obsazené posádkou? */
+  private garrisoned(mg: Game, p: Player, tile: TileRef): boolean {
+    return p
+      .garrisons()
+      .some(
+        (g) =>
+          garrisonStrength(g) >= 1 &&
+          mg.euclideanDistSquared(g.tile, tile) <= g.radius * g.radius,
+      );
   }
 
   /**
@@ -243,6 +284,7 @@ export class EndlessExecution implements Execution {
       if (risks.length >= count) break;
       if (mg.ownerID(r.tile) !== owner) continue;
       if (unsupplied.length > 0 && isTileSupplied(mg, p, r.tile)) continue;
+      if (this.garrisoned(mg, p, r.tile)) continue;
       risks.push({ tile: r.tile, radius });
     }
     if (risks.length >= count) return risks;
@@ -261,6 +303,7 @@ export class EndlessExecution implements Execution {
     for (const t of sorted) {
       if (risks.length >= count) break;
       if (t === capital) continue;
+      if (this.garrisoned(mg, p, t)) continue;
       if (risks.some((r) => mg.euclideanDistSquared(r.tile, t) < gap)) {
         continue;
       }
@@ -297,10 +340,20 @@ export class EndlessExecution implements Execution {
   /** Odtrhne předem ohlášené oblasti jako nové státy řízené počítačem. */
   private secede(mg: Game, p: Player): void {
     const u = ENDLESS.unrest;
-    let risks = p.secessionRisks();
+    const all = p.secessionRisks();
+    let risks = all.filter((r) => !this.garrisoned(mg, p, r.tile));
+    const held = risks.length < all.length;
     if (risks.length === 0) risks = this.updateRisks(mg, p, []);
+    let seceded = 0;
     for (const risk of [...risks]) {
       if (!this.secedeRegion(mg, p, risk)) break;
+      seceded++;
+    }
+    if (seceded === 0 && held) {
+      // Posádky drží všechny ohrožené oblasti: vzpoura se odkládá, dokud
+      // je nepokoje neutlumí (nebo se neobjeví jiná oblast).
+      p.setUnrest(u.secessionAt - 1);
+      return;
     }
     p.setUnrest(u.afterSecession);
     p.setUnrestOutlook(p.unrestTrend(), []);
@@ -491,6 +544,7 @@ export class EndlessExecution implements Execution {
       warned: [...this.warned],
       rebels: [...this.rebels],
       secessions: this.secessions,
+      alliancesFormed: this.alliancesFormed,
     });
   }
 
@@ -503,6 +557,46 @@ export class EndlessExecution implements Execution {
     this.warned = new Map(s.warned);
     this.rebels = new Set(s.rebels);
     this.secessions = s.secessions;
+    // Starší pozice: spojenectví se už nezakládají.
+    this.alliancesFormed = s.alliancesFormed ?? true;
+  }
+
+  /**
+   * Svět států: po fázi spawnu se sousední státy (národy i hráči) spojí
+   * s pravděpodobností diplomacy.initialAlliancePercent. Na mapě bez států
+   * se nic neděje.
+   */
+  private formInitialAlliances(mg: Game): void {
+    if (countryMap(mg.map()) === null || mg.config().disableAlliances()) {
+      return;
+    }
+    const states = mg
+      .players()
+      .filter((p) => p.type() !== PlayerType.Bot && p.isAlive());
+    const isState = new Set(states.map((p) => p.smallID()));
+    for (const p of states) {
+      // Sousedé podle hraničních polí, seřazení kvůli determinismu.
+      const neighbors = new Set<number>();
+      for (const t of p.borderTiles()) {
+        for (const n of mg.neighbors(t)) {
+          const id = mg.ownerID(n);
+          if (id !== 0 && id !== p.smallID() && isState.has(id)) {
+            neighbors.add(id);
+          }
+        }
+      }
+      for (const id of [...neighbors].sort((a, b) => a - b)) {
+        // Každý pár jen jednou: z menšího smallID.
+        if (id < p.smallID()) continue;
+        const other = mg.playerBySmallID(id);
+        if (!other.isPlayer() || p.isAlliedWith(other)) continue;
+        if (
+          this.random.nextInt(0, 100) < ENDLESS.diplomacy.initialAlliancePercent
+        ) {
+          mg.createAlliance(p, other);
+        }
+      }
+    }
   }
 
   /** Pro testy a simulace: kolik států se zatím odtrhlo. */
@@ -520,6 +614,7 @@ const EndlessStateSchema = z.object({
   warned: z.array(z.tuple([zInt(), zInt()])),
   rebels: z.array(zInt()),
   secessions: zInt(),
+  alliancesFormed: z.boolean().optional(),
 });
 type EndlessState = z.infer<typeof EndlessStateSchema>;
 

@@ -4,7 +4,9 @@ import {
   isResearchId,
   ResearchId,
   ResearchLevels,
+  Garrison,
   SecessionRisk,
+  SupplyRoad,
 } from "@openfront/engine-api/game/Endless";
 import { TileRef } from "@openfront/engine-api/game/GameMap";
 import {
@@ -238,6 +240,9 @@ export class PlayerImpl implements Player {
   private _peace = 0;
   private _unrestTrend = 0;
   private _risks: SecessionRisk[] = [];
+  private _coreCountry = 0;
+  private _garrisons: Garrison[] = [];
+  private _roads: SupplyRoad[] = [];
   /** Poslední pohled pro klienta; nový objekt jen při viditelné změně. */
   private _endlessView: EndlessPlayerView | null = null;
 
@@ -906,6 +911,34 @@ export class PlayerImpl implements Player {
     }
   }
 
+  coreCountry(): number {
+    return this._coreCountry;
+  }
+
+  garrisons(): readonly Garrison[] {
+    return this._garrisons;
+  }
+
+  setGarrisons(garrisons: Garrison[]): void {
+    this._garrisons = garrisons.map((g) => ({ ...g }));
+    this._endlessView = null;
+  }
+
+  roads(): readonly SupplyRoad[] {
+    return this._roads;
+  }
+
+  setRoads(roads: SupplyRoad[]): void {
+    this._roads = roads.map((r) => ({ ...r }));
+    this._endlessView = null;
+  }
+
+  setCoreCountry(country: number): void {
+    if (this._coreCountry === country) return;
+    this._coreCountry = country;
+    this._endlessView = null;
+  }
+
   /** Hlavní město, dokud ho stát drží. */
   private capitalTile(): TileRef | null {
     const c = this.spawnTile();
@@ -953,6 +986,9 @@ export class PlayerImpl implements Player {
       capital,
       unrestTrend,
       risks: this._risks,
+      coreCountry: this._coreCountry,
+      garrisons: this._garrisons,
+      roads: this._roads,
     };
     return this._endlessView;
   }
@@ -1867,7 +1903,10 @@ export class PlayerImpl implements Player {
       case UnitType.SAMLauncher:
       case UnitType.City:
       case UnitType.Factory:
+      case UnitType.Airport:
         return this.landBasedStructureSpawn(targetTile, validTiles);
+      case UnitType.Plane:
+        return targetTile;
       default:
         assertNever(unitType);
     }
@@ -2267,6 +2306,11 @@ export class PlayerImpl implements Player {
         peace: this._peace,
         unrestTrend: this._unrestTrend,
         risks: this._risks.map((r) => [r.tile, r.radius] as [number, number]),
+        coreCountry: this._coreCountry,
+        garrisons: this._garrisons.map(
+          (g) => [g.tile, g.radius, g.troops] as [number, number, number],
+        ),
+        roads: this._roads.map((r) => [r.a, r.b] as [number, number]),
       },
       // Never assigned until the first PlayerExecution tick; keep that apart
       // from an explicit null.
@@ -2369,6 +2413,13 @@ export class PlayerImpl implements Player {
     this._peace = e?.peace ?? 0;
     this._unrestTrend = e?.unrestTrend ?? 0;
     this._risks = (e?.risks ?? []).map(([tile, radius]) => ({ tile, radius }));
+    this._coreCountry = e?.coreCountry ?? 0;
+    this._garrisons = (e?.garrisons ?? []).map(([tile, radius, troops]) => ({
+      tile,
+      radius,
+      troops,
+    }));
+    this._roads = (e?.roads ?? []).map(([a, b]) => ({ a, b }));
     this._endlessView = null;
     this.lastSentUpdate = undefined;
     const box = s.largestClusterBoundingBox;
@@ -2468,6 +2519,9 @@ export const PlayerSnapshot = snapshotType({
         peace: zNum().optional(),
         unrestTrend: zNum().optional(),
         risks: z.array(z.tuple([zNum(), zNum()])).optional(),
+        coreCountry: zInt().optional(),
+        garrisons: z.array(z.tuple([zInt(), zNum(), zNum()])).optional(),
+        roads: z.array(z.tuple([zInt(), zInt()])).optional(),
       })
       .nullable(),
     largestClusterBoundingBox: z

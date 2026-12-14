@@ -1596,9 +1596,16 @@ export class ClientGameRunner {
     }
     console.log(`clicked cell ${cell}`);
     const tile = this.gameView.ref(cell.x, cell.y);
+    // Nekonečná říše se skutečnými státy: kliknutím se převezme celý stát,
+    // i když už ho drží jeho národ.
+    const country =
+      this.gameView.inSpawnPhase() &&
+      this.gameView.hasOwner(tile) &&
+      this.gameView.config().isEndless() &&
+      (this.gameView.countryMap()?.countryAt(tile) ?? 0) !== 0;
     if (
       this.gameView.isLand(tile) &&
-      !this.gameView.hasOwner(tile) &&
+      (!this.gameView.hasOwner(tile) || country) &&
       this.gameView.inSpawnPhase() &&
       !this.gameView.config().isRandomSpawn()
     ) {

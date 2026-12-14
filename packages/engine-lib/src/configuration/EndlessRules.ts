@@ -3,6 +3,7 @@
 // běží v enginu i v klientovi (proto čtou jen PlayerLike).
 
 import {
+  Garrison,
   RESEARCH_IDS,
   ResearchBranch,
   ResearchId,
@@ -77,6 +78,7 @@ export interface SupplyRanges {
   city: (level: number) => number;
   port: number;
   factory: number;
+  airport: number;
   /** Největší možný dosah (pro prohledávání okolí). */
   max: number;
 }
@@ -94,12 +96,14 @@ export function supplyRanges(
       (s.cityRange + s.cityRangePerLevel * (Math.max(1, level) - 1)) * k,
     port: s.portRange * k,
     factory: s.factoryRange * k,
+    airport: ENDLESS.airport.supplyRange * k,
     max:
       Math.max(
         s.capitalRange,
         s.cityRange + s.cityRangePerLevel * (cityMaxLevel - 1),
         s.portRange,
         s.factoryRange,
+        ENDLESS.airport.supplyRange,
       ) * k,
   };
 }
@@ -166,10 +170,12 @@ export function overextensionAttackPenalty(overext: number): {
 export function overextension(
   player: PlayerLike,
   numLandTiles: number,
+  /** Pole, která správa řídí; domovský stát se nepočítá. */
+  adminTiles: number = player.numTilesOwned(),
 ): number {
   const cap = adminCapacity(player, numLandTiles);
   if (cap <= 0) return 0;
-  return Math.max(0, player.numTilesOwned() / cap - 1);
+  return Math.max(0, adminTiles / cap - 1);
 }
 
 /** Násobič příjmu zlata podle nepokojů. */
@@ -289,6 +295,8 @@ export interface UnrestRates {
   overextension: number;
   war: number;
   calm: number;
+  /** Útlum díky posádkám v ohrožených oblastech. */
+  garrison: number;
   total: number;
 }
 
@@ -308,10 +316,44 @@ export function unrestRates(
   const unsupplied = big ? u.growthUnsupplied * (1 - supplied) : 0;
   const over = big ? u.growthOverextension * overext : 0;
   const war = (ENDLESS.war.unrestPerEvalAtMax * player.warWeariness()) / 100;
-  let total = -calm;
+  const garrison = garrisonSuppression(player);
+  let total = -calm - garrison;
   if (big) total += unsupplied + over;
   total += war;
-  return { unsupplied, overextension: over, war, calm, total };
+  return { unsupplied, overextension: over, war, calm, garrison, total };
+}
+
+/** Kolik vojáků potřebuje posádka oblasti o poloměru `radius` dlaždic. */
+export function garrisonRequired(radius: number): number {
+  const g = ENDLESS.garrison;
+  return Math.max(
+    g.minTroops,
+    Math.round(Math.PI * radius * radius * g.perTile),
+  );
+}
+
+/** Obsazení posádky 0–1 (1 = oblast je plně pod kontrolou). */
+export function garrisonStrength(g: Garrison): number {
+  return Math.min(1, g.troops / garrisonRequired(g.radius));
+}
+
+/** Vojáci ve všech posádkách (mimo armádu). */
+export function garrisonTroops(player: PlayerLike): number {
+  let sum = 0;
+  for (const g of player.garrisons?.() ?? []) sum += g.troops;
+  return sum;
+}
+
+/** Útlum nepokojů za vyhodnocení od všech posádek. */
+export function garrisonSuppression(player: PlayerLike): number {
+  let s = 0;
+  for (const g of player.garrisons?.() ?? []) s += garrisonStrength(g);
+  return s * ENDLESS.garrison.suppressPerEval;
+}
+
+/** Žold posádek: zlato za minutu. */
+export function garrisonUpkeepPerMinute(player: PlayerLike): number {
+  return garrisonTroops(player) * ENDLESS.garrison.goldPerTroopPerMinute;
 }
 
 /**
@@ -322,5 +364,39 @@ export function calmUnrestCost(gdpPerMinute: number): bigint {
   const c = ENDLESS.unrest.calmAction;
   return BigInt(
     Math.round(Math.max(c.minCost, c.gdpMinutes * Math.max(0, gdpPerMinute))),
+  );
+}
+
+/** Druhá mocnina vzdálenosti bodu (px, py) od úsečky A–B. */
+export function segmentDist2(
+  px: number,
+  py: number,
+  ax: number,
+  ay: number,
+  bx: number,
+  by: number,
+): number {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const len2 = dx * dx + dy * dy;
+  let t = len2 === 0 ? 0 : ((px - ax) * dx + (py - ay) * dy) / len2;
+  t = Math.max(0, Math.min(1, t));
+  const cx = ax + t * dx - px;
+  const cy = ay + t * dy - py;
+  return cx * cx + cy * cy;
+}
+
+/** Cena zásobovací cesty dané délky v dlaždicích. */
+export function roadCost(lengthTiles: number): bigint {
+  const r = ENDLESS.roads;
+  return BigInt(Math.round(r.goldBase + r.goldPerTile * lengthTiles));
+}
+
+/** Dosah zásobování kolem cesty (v dlaždicích, podle velikosti mapy). */
+export function roadRange(player: PlayerLike, numLandTiles: number): number {
+  return (
+    ENDLESS.roads.rangeTiles *
+    mapScale(numLandTiles) *
+    (1 + researchBonus(player, "logistics"))
   );
 }

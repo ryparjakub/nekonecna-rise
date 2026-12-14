@@ -19,9 +19,11 @@ import { CrowdControlExecution } from "./CrowdControlExecution";
 import { DeleteUnitExecution } from "./DeleteUnitExecution";
 import { DonateGoldExecution } from "./DonateGoldExecution";
 import { DonateTroopsExecution } from "./DonateTroopExecution";
+import { DragToolExecution } from "./DragToolExecution";
 import { EmbargoAllExecution } from "./EmbargoAllExecution";
 import { EmbargoExecution } from "./EmbargoExecution";
 import { EmojiExecution } from "./EmojiExecution";
+import { GarrisonExecution } from "./GarrisonExecution";
 import { MarkDisconnectedExecution } from "./MarkDisconnectedExecution";
 import { MoveWarshipExecution } from "./MoveWarshipExecution";
 import { NationExecution } from "./NationExecution";
@@ -133,6 +135,15 @@ export class Executor {
         return new ResearchExecution(player, intent.research);
       case "calm_unrest":
         return new CalmUnrestExecution(player);
+      case "garrison":
+        return new GarrisonExecution(player, intent.tile, intent.troops);
+      case "drag_tool":
+        return new DragToolExecution(
+          player,
+          intent.tool,
+          intent.from,
+          intent.to,
+        );
       case "upgrade_structure":
         return new UpgradeStructureExecution(
           player,

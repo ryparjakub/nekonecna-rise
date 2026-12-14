@@ -125,16 +125,62 @@
       "minCost": 200000
     }
   },
+  "airport": {
+    "$comment": "Letiště: staví se jako město. Zásobuje okolí do supplyRange dlaždic (letecký most). Každých flightEveryTicks (krát úroveň) zkusí vypravit let na letiště vlastní nebo státu, se kterým je mír; let letí rovně rychlostí planeSpeed dlaždic za tik a po přistání dostanou obě strany goldBase + goldPerTile × vzdálenost (nejvýš maxRange dlaždic). Nejvýš maxPlanesPerAirport letadel na letiště naráz.",
+    "cost": 600000,
+    "costStep": 300000,
+    "maxCost": 3000000,
+    "supplyRange": 70,
+    "flightEveryTicks": 250,
+    "planeSpeed": 2,
+    "goldBase": 20000,
+    "goldPerTile": 90,
+    "maxRange": 1400,
+    "minRange": 60,
+    "maxPlanesPerAirport": 2
+  },
+  "minerals": {
+    "$comment": "Nerostná ložiska: zhruba jedno na landTilesPerDeposit dlaždic pevniny (na mapě široké 4000 dlaždic), poloměr minRadius–maxRadius, rozestup aspoň minGap. Továrna vydělává factoryGoldPerMinute zlata za minutu na úroveň; stojí-li na ložisku, depositMultiplier krát víc.",
+    "landTilesPerDeposit": 9000,
+    "minRadius": 4,
+    "maxRadius": 7,
+    "minGap": 45,
+    "factoryGoldPerMinute": 2000,
+    "depositMultiplier": 10
+  },
+  "fortify": {
+    "$comment": "Opevnění tažením: obranné posty se postaví na vlastní hranici v pásu snapTiles dlaždic kolem tažené čáry, po spacingTiles dlaždicích (nejvýš maxPosts naráz, platí se běžná cena postu). Posty, které už v pásu stojí, se jednou vylepší.",
+    "snapTiles": 8,
+    "spacingTiles": 14,
+    "maxPosts": 12
+  },
+  "roads": {
+    "$comment": "Zásobovací cesta tažením: začíná na zásobeném vlastním území, stojí goldBase + goldPerTile za každou dlaždici délky (nejvýš maxLength) a zásobuje pás rangeTiles kolem sebe, dokud stát drží aspoň minOwnedShare jejích bodů. Nejvýš maxRoads cest.",
+    "goldBase": 100000,
+    "goldPerTile": 2500,
+    "maxLength": 260,
+    "rangeTiles": 22,
+    "minOwnedShare": 0.75,
+    "maxRoads": 12
+  },
+  "garrison": {
+    "$comment": "Posádka proti vzpouře: oblast o ploše π·r² dlaždic potřebuje perTile vojáků na dlaždici (nejméně minTroops). Plně obsazená oblast se neodtrhne a nebliká; každá posádka tlumí nepokoje o suppressPerEval bodů za vyhodnocení (úměrně obsazení). Vojáci jsou mimo armádu (snižují strop) a stojí goldPerTroopPerMinute zlata za minutu. Nejvýš maxGarrisons naráz.",
+    "perTile": 120,
+    "minTroops": 15000,
+    "suppressPerEval": 0.5,
+    "goldPerTroopPerMinute": 0.4,
+    "maxGarrisons": 6
+  },
   "tribes": {
     "respawnEveryTicks": 1800,
     "maxPerWave": 3,
     "minFreeLandShare": 0.02
   },
   "ai": {
-    "$comment": "Chování AI států. stateWarPercentPerTurn: šance v %, že v daném útočném tahu smí stát začít válku s jiným státem (jinak obsazuje jen kmeny a volné území a brání se); válkou unavený stát (únava ≥ war.aiMaxWearinessForWar) válku nezačne vůbec.",
+    "$comment": "Chování AI států. stateWarPerMillePerTurn: šance v promile, že v daném útočném tahu smí stát začít válku s jiným státem (jinak obsazuje jen kmeny a volné území a brání se); válkou unavený stát (únava ≥ war.aiMaxWearinessForWar) válku nezačne vůbec.",
     "researchEveryTicks": 600,
     "goldReserve": 1.5,
-    "stateWarPercentPerTurn": 4
+    "stateWarPerMillePerTurn": 3
   },
   "fortress": {
     "defenseBonusPerLevel": 1.0,
@@ -144,7 +190,7 @@
   "economy": {
     "$comment": "HDP = produkce zlata za minutu (práce + obchod + vlaky, bez kořisti a darů), klouzavý průměr. Éry rozvoje jsou hlavní cíl hry: eraThresholds jsou HDP pro éry 1–5 (Knížectví … Velmoc), každý další Zlatý věk chce goldenAgeGrowth× víc. Dosažená éra se neztrácí a dává trvalý bonus.",
     "gdpSmoothingSeconds": 60,
-    "eraThresholds": [500000, 2500000, 8000000, 20000000, 45000000],
+    "eraThresholds": [1200000, 6000000, 20000000, 50000000, 110000000],
     "goldenAgeGrowth": 1.8,
     "goldBonusPerEra": 0.05,
     "adminBonusPerEra": 0.04
@@ -166,6 +212,13 @@
     "siloCost": 30000000,
     "siloCostStep": 15000000,
     "atomBombCost": 2500000,
-    "mirvCostFactor": 3
+    "mirvCostFactor": 3,
+    "deterrencePercent": 90
+  },
+  "diplomacy": {
+    "$comment": "Svět států: po fázi spawnu se sousední státy (i hráč) spojí s pravděpodobností initialAlliancePercent. Spojenectví trvá allianceMinutes minut hry. AI zradí spojence jen v tahu, kdy smí začít válku, a navíc s šancí betrayPercent. Stát s hotovým odpalištěm raket AI nenapadne s pravděpodobností nuclear.deterrencePercent (obrana a odveta platí vždy).",
+    "initialAlliancePercent": 80,
+    "allianceMinutes": 240,
+    "betrayPercent": 25
   }
 }

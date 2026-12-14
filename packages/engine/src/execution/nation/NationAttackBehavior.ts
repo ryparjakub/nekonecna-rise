@@ -156,7 +156,7 @@ export class NationAttackBehavior extends AiAttackBehavior {
     if (this.game.config().gameConfig().endless) {
       this.mayStartStateWar =
         this.player.warWeariness() < ENDLESS.war.aiMaxWearinessForWar &&
-        this.random.nextInt(0, 100) < ENDLESS.ai.stateWarPercentPerTurn;
+        this.random.nextInt(0, 1000) < ENDLESS.ai.stateWarPerMillePerTurn;
     }
     let landFront = false;
     try {
@@ -972,7 +972,10 @@ export class NationAttackBehavior extends AiAttackBehavior {
         this.allianceBehavior.findJuiciestAlly(borderingFriends);
       for (const friend of borderingFriends) {
         if (
-          (!this.game.config().gameConfig().endless || this.mayStartStateWar) &&
+          (!this.game.config().gameConfig().endless ||
+            (this.mayStartStateWar &&
+              this.random.nextInt(0, 100) < ENDLESS.diplomacy.betrayPercent &&
+              !this.deterredBy(friend))) &&
           this.allianceBehavior.maybeBetray(
             friend,
             juiciestAlly,
@@ -1206,10 +1209,23 @@ export class NationAttackBehavior extends AiAttackBehavior {
   private refusesStateWar(other: Player | TerraNullius): boolean {
     return (
       this.game.config().gameConfig().endless === true &&
-      !this.mayStartStateWar &&
       other.isPlayer() &&
       other.type() !== PlayerType.Bot &&
-      !this.player.incomingAttacks().some((a) => a.attacker() === other)
+      !this.player.incomingAttacks().some((a) => a.attacker() === other) &&
+      (!this.mayStartStateWar || this.deterredBy(other))
+    );
+  }
+
+  /**
+   * Jaderné odstrašení: stát s hotovým odpalištěm raket napadne AI jen
+   * výjimečně (hod se dělá pro každé zvažované napadení).
+   */
+  private deterredBy(other: Player): boolean {
+    const hasSilo = other
+      .units(UnitType.MissileSilo)
+      .some((u) => !u.isUnderConstruction());
+    return (
+      hasSilo && this.random.nextInt(0, 100) < ENDLESS.nuclear.deterrencePercent
     );
   }
 

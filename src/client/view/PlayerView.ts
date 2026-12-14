@@ -1,6 +1,8 @@
 import type {
   EndlessPlayerView,
+  Garrison,
   ResearchId,
+  SupplyRoad,
 } from "@openfront/engine-api/game/Endless";
 import { TileRef } from "@openfront/engine-api/game/GameMap";
 import {
@@ -472,6 +474,14 @@ export class PlayerView implements PlayerLike {
 
   peace(): number {
     return this.state.endless?.peace ?? 0;
+  }
+
+  garrisons(): readonly Garrison[] {
+    return this.state.endless?.garrisons ?? [];
+  }
+
+  roads(): readonly SupplyRoad[] {
+    return this.state.endless?.roads ?? [];
   }
 
   /** HDP v zlatě za minutu (0 mimo nekonečný režim). */

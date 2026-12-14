@@ -1,4 +1,6 @@
 import { UnitType } from "@openfront/engine-api/game/GameTypes";
+import { ENDLESS } from "@openfront/engine-lib/configuration/EndlessRules";
+import { mineralMap } from "@openfront/engine-lib/game/Minerals";
 import { zRef } from "@openfront/engine-lib/snapshot/SnapshotType";
 import { z } from "zod";
 import { Execution, Game, Unit } from "../game/Game";
@@ -9,6 +11,17 @@ import type {
   SnapshotWriter,
 } from "../snapshot/SnapshotContext";
 import { TrainStationExecution } from "./TrainStationExecution";
+
+/** Zlato, které továrna vyrobí za sekundu (nekonečný režim). */
+export function factoryGoldPerSecond(game: Game, factory: Unit): bigint {
+  const m = ENDLESS.minerals;
+  const onDeposit = mineralMap(game.map()).isDeposit(factory.tile());
+  const perMinute =
+    m.factoryGoldPerMinute *
+    factory.level() *
+    (onDeposit ? m.depositMultiplier : 1);
+  return BigInt(Math.round(perMinute / 60));
+}
 
 export class FactoryExecution implements Execution {
   private active: boolean = true;
@@ -29,6 +42,20 @@ export class FactoryExecution implements Execution {
     if (!this.factory.isActive()) {
       this.active = false;
       return;
+    }
+    // Nekonečný režim: výroba každou sekundu, na ložisku mnohonásobná.
+    if (
+      ticks % 10 === 0 &&
+      this.game.config().isEndless() &&
+      !this.factory.isUnderConstruction()
+    ) {
+      const gold = factoryGoldPerSecond(this.game, this.factory);
+      if (gold > 0n) {
+        const owner = this.factory.owner();
+        const paid = this.game.config().scaleIncome(gold, owner);
+        owner.addGold(paid);
+        owner.addTradeGold(paid);
+      }
     }
   }
 

@@ -1,4 +1,4 @@
-import type { ResearchId } from "./Endless";
+import type { Garrison, ResearchId } from "./Endless";
 import { GameMap, TileRef } from "./GameMap";
 import {
   Gold,
@@ -40,6 +40,8 @@ export interface PlayerLike {
   warWeariness(): number;
   /** Nekonečný režim: mírová prosperita 0–1. */
   peace(): number;
+  /** Nekonečný režim: posádky v ohrožených oblastech (mimo armádu). */
+  garrisons?(): readonly Garrison[];
 }
 
 export interface UnitLike {

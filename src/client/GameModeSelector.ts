@@ -713,7 +713,6 @@ export class GameModeSelector extends LitElement {
           translateText("endless.home.custom_game"),
           this.openSinglePlayerModal,
         )}
-        ${item("book", translateText("main.tutorial"), this.startTutorial)}
         <div class="grid grid-cols-2 gap-3">
           ${item("settings", translateText("endless.home.settings"), () =>
             window.showPage?.("page-settings"),

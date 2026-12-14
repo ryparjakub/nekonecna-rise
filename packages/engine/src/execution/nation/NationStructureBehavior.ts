@@ -744,6 +744,18 @@ export class NationStructureBehavior implements NukeFund {
       return true;
     }
 
+    // Nekonečný režim: letiště (jedno na každá čtyři města) pro lety.
+    if (
+      this.game.config().gameConfig().endless === true &&
+      !this.game.config().isUnitDisabled(UnitType.Airport) &&
+      this.player.unitsOwned(UnitType.Airport) <
+        1 + Math.floor(cityCount / 4) &&
+      cityCount >= 2 &&
+      this.maybeSpawnStructure(UnitType.Airport)
+    ) {
+      return true;
+    }
+
     // Build order for non-city structures (priority order)
     const buildOrder: UnitType[] = [
       UnitType.Port,

@@ -31,7 +31,7 @@ import type {
   UnitState,
 } from "../types";
 import type { SpawnCenter } from "./passes/SpawnOverlayPass";
-import type { SupplyDisk } from "./passes/SupplyCoveragePass";
+import type { SupplyCore, SupplyDisk } from "./passes/SupplyCoveragePass";
 import type { AttackTroopLabel } from "./passes/WorldTextPass";
 import { type GpuInfo, GPURenderer } from "./Renderer";
 import type { RenderSettings } from "./RenderSettings";
@@ -86,6 +86,7 @@ export class MapRenderer {
     owner: number;
     sources: readonly SupplyDisk[];
     risks: readonly SupplyDisk[];
+    core: SupplyCore | null;
     hatch: boolean;
   } | null = null;
 
@@ -141,8 +142,8 @@ export class MapRenderer {
     this.lastGpu = this.renderer.gpu;
     this.rendererStartedAt = performance.now();
     if (this.lastSupply) {
-      const { owner, sources, risks, hatch } = this.lastSupply;
-      this.renderer.updateSupply(owner, sources, risks, hatch);
+      const { owner, sources, risks, hatch, core } = this.lastSupply;
+      this.renderer.updateSupply(owner, sources, risks, hatch, core);
     }
 
     const rect = this.canvas.getBoundingClientRect();
@@ -370,9 +371,10 @@ export class MapRenderer {
     sources: readonly SupplyDisk[],
     risks: readonly SupplyDisk[],
     hatch: boolean,
+    core: SupplyCore | null = null,
   ): void {
-    this.lastSupply = { owner, sources, risks, hatch };
-    this.renderer?.updateSupply(owner, sources, risks, hatch);
+    this.lastSupply = { owner, sources, risks, hatch, core };
+    this.renderer?.updateSupply(owner, sources, risks, hatch, core);
   }
   applyDeadUnits(deadUnits: DeadUnitFx[]): void {
     this.renderer?.applyDeadUnits(deadUnits);

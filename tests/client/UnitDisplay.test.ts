@@ -127,7 +127,7 @@ describe("mobile UnitDisplay layout", () => {
       expect(grid?.classList.contains("lg:auto-cols-max")).toBe(true);
       expect(grid?.classList.contains("side-bar:grid-flow-row")).toBe(true);
       expect(grid?.classList.contains("side-bar:grid-cols-1")).toBe(true);
-      expect(grid?.children).toHaveLength(10);
+      expect(grid?.children).toHaveLength(11);
     } finally {
       display.remove();
     }
@@ -366,7 +366,9 @@ describe("mobile UnitDisplay layout", () => {
       const highlights: ToggleStructureEvent[] = [];
       eventBus.on(ToggleStructureEvent, (event) => highlights.push(event));
       await display.updateComplete;
-      const item = display.querySelectorAll(".unit-display-grid > *")[5];
+      const item = display.querySelector(
+        '.unit-display-grid > [data-unit="sam_launcher"]',
+      )!;
       const button = item.querySelector("div > div") as HTMLElement;
 
       const tap = () =>
@@ -940,7 +942,9 @@ describe("mobile UnitDisplay layout", () => {
     const { display } = makeDisplay();
     try {
       await display.updateComplete;
-      const warshipItem = display.querySelectorAll(".unit-display-grid > *")[6];
+      const warshipItem = display.querySelector(
+        '.unit-display-grid > [data-unit="warship"]',
+      )!;
       warshipItem.dispatchEvent(new MouseEvent("mouseenter"));
       await display.updateComplete;
 
@@ -956,9 +960,9 @@ describe("mobile UnitDisplay layout", () => {
       const { display } = makeDisplay();
       try {
         await display.updateComplete;
-        const warshipItem = display.querySelectorAll(
-          ".unit-display-grid > *",
-        )[6];
+        const warshipItem = display.querySelector(
+          '.unit-display-grid > [data-unit="warship"]',
+        )!;
         warshipItem.dispatchEvent(new MouseEvent("mouseenter"));
         await display.updateComplete;
 

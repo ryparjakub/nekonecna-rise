@@ -19,6 +19,7 @@ import { FALLOUT_BIT, OWNER_MASK, TILE_DEFINES } from "../utils/TileCodec";
 
 import overlayVertSrc from "../shaders/map-overlay/overlay.vert.glsl?raw";
 import territoryFragSrc from "../shaders/map-overlay/territory.frag.glsl?raw";
+import type { SupplyCore } from "./SupplyCoveragePass";
 import { TileScatterPass } from "./TileScatterPass";
 
 export class TerritoryPass {
@@ -64,6 +65,12 @@ export class TerritoryPass {
   /** Šrafovat nezásobené území (lupa zásobování); rizika blikají vždy. */
   private supplyHatch = true;
   private uSupplyHatch: WebGLUniformLocation;
+  private uCoreCountry: WebGLUniformLocation;
+  private uHasOverlay: WebGLUniformLocation;
+  /** Mřížka států (R8UI) a domovský stát místního hráče, který se nešrafuje. */
+  private countryTex: WebGLTexture | null = null;
+  private countryRaster: Uint8Array | null = null;
+  private coreCountry = 0;
   private uSupplyOwner: WebGLUniformLocation;
   private uSupplyPulse: WebGLUniformLocation;
 
@@ -208,6 +215,9 @@ export class TerritoryPass {
     this.uSupplyOwner = gl.getUniformLocation(this.program, "uSupplyOwner")!;
     this.uSupplyPulse = gl.getUniformLocation(this.program, "uSupplyPulse")!;
     this.uSupplyHatch = gl.getUniformLocation(this.program, "uSupplyHatch")!;
+    gl.uniform1i(gl.getUniformLocation(this.program, "uCountryTex"), 11);
+    this.uCoreCountry = gl.getUniformLocation(this.program, "uCoreCountry")!;
+    this.uHasOverlay = gl.getUniformLocation(this.program, "uHasOverlay")!;
 
     this.vao = createMapQuad(gl, mapW, mapH);
 
@@ -429,10 +439,46 @@ export class TerritoryPass {
    * Nekonečný režim: textura zásobování a hráč, jehož území se podle ní
    * šrafuje (0 = nic nekreslit).
    */
-  setSupply(tex: WebGLTexture, owner: number, hatch: boolean): void {
+  setSupply(
+    tex: WebGLTexture,
+    owner: number,
+    hatch: boolean,
+    core: SupplyCore | null,
+  ): void {
     this.supplyTex = tex;
     this.supplyOwner = owner;
     this.supplyHatch = hatch;
+    this.coreCountry = core?.country ?? 0;
+    if (core !== null && core.raster !== this.countryRaster) {
+      this.uploadCountries(core.raster);
+    }
+  }
+
+  private uploadCountries(raster: Uint8Array): void {
+    const gl = this.gl;
+    if (this.countryTex) gl.deleteTexture(this.countryTex);
+    const tex = gl.createTexture()!;
+    gl.activeTexture(gl.TEXTURE11);
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    gl.texImage2D(
+      gl.TEXTURE_2D,
+      0,
+      gl.R8UI,
+      this.mapW,
+      this.mapH,
+      0,
+      gl.RED_INTEGER,
+      gl.UNSIGNED_BYTE,
+      raster,
+    );
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    this.countryTex = tex;
+    this.countryRaster = raster;
   }
 
   /** Affiliation palette (row 0 = border/relation colors) for the alt-view fill. */
@@ -476,6 +522,11 @@ export class TerritoryPass {
       this.supplyTex !== null ? this.supplyOwner : 0,
     );
     gl.uniform1i(this.uSupplyHatch, this.supplyHatch ? 1 : 0);
+    gl.uniform1ui(
+      this.uCoreCountry,
+      this.countryTex !== null && this.coreCountry !== 0 ? 1 : 0,
+    );
+    gl.uniform1i(this.uHasOverlay, this.countryTex !== null ? 1 : 0);
     // Ohrožené oblasti blikají: 0–1 s periodou 1,2 s.
     gl.uniform1f(
       this.uSupplyPulse,
@@ -512,6 +563,10 @@ export class TerritoryPass {
       gl.activeTexture(gl.TEXTURE10);
       gl.bindTexture(gl.TEXTURE_2D, this.supplyTex);
     }
+    if (this.countryTex) {
+      gl.activeTexture(gl.TEXTURE11);
+      gl.bindTexture(gl.TEXTURE_2D, this.countryTex);
+    }
 
     gl.bindVertexArray(this.vao);
     gl.drawArrays(gl.TRIANGLES, 0, 6);
@@ -521,6 +576,7 @@ export class TerritoryPass {
     const gl = this.gl;
     gl.deleteProgram(this.program);
     gl.deleteVertexArray(this.vao);
+    if (this.countryTex) gl.deleteTexture(this.countryTex);
     this.scatter.dispose();
     // tileTex, paletteTex, patternMetaTex, patternDataTex owned by GPUResources / renderer
   }

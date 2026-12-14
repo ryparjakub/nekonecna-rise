@@ -236,6 +236,8 @@
     "upgrade_amount": "x{amount}",
     "warship_shift_hint": "Hold Shift and drag to select multiple warships at once"
   },
+  "build_menu.desc.airport": "Supplies a wide area and runs flights to other airports at home and abroad. Each flight earns gold for both sides.",
+  "build_menu.desc.factory": "Produces gold and spawns trains. On a mineral deposit (gold dots on the map) it earns 10× more.",
   "card_preview": {
     "sample_name": "Your Name"
   },
@@ -1416,6 +1418,43 @@
       }
     }
   },
+  "endless.garrison.held": "under control",
+  "endless.garrison.hint_cost": "Troops in garrisons and their upkeep\nThey do not count towards your army and the upkeep is paid from the treasury every minute.",
+  "endless.garrison.hint_full": "Man fully\nSend exactly as many troops as the region needs.",
+  "endless.garrison.hint_open": "Garrisons\nSend troops to a region threatened by revolt. A fully manned region will not break away and calms unrest. The troops leave your army and cost gold every minute.",
+  "endless.garrison.hint_release": "Release\nThe troops return to your army.",
+  "endless.garrison.hint_row": "Click the pin to show the region on the map. +/− adds or removes a quarter of the needed troops.",
+  "endless.garrison.need": "Troops: {have} of {need} needed",
+  "endless.garrison.none": "No region is threatened by revolt right now.",
+  "endless.garrison.partial": "partly manned",
+  "endless.garrison.region": "Region {n}",
+  "endless.garrison.threat": "revolt threatens",
+  "endless.garrison.title": "Garrisons",
+  "endless.intro.airport": "build them from the bottom bar. They supply a wide area and every flight earns gold for both sides.",
+  "endless.intro.airport_title": "Airports:",
+  "endless.intro.goal": "grow your economy (GDP) and reach new eras. Conquest is not the goal: a big empire is hard to hold.",
+  "endless.intro.goal_title": "Goal:",
+  "endless.intro.minerals": "gold dots on the map. A factory built on one earns 10× more.",
+  "endless.intro.minerals_title": "Mineral deposits:",
+  "endless.intro.ok": "Got it",
+  "endless.intro.peace": "most countries start as allies and war is rare. Owning nuclear weapons deters attackers further.",
+  "endless.intro.peace_title": "Diplomacy:",
+  "endless.intro.supply": "your home country is always supplied. Land beyond it needs cities, ports, factories, airports or supply roads nearby.",
+  "endless.intro.supply_title": "Supply:",
+  "endless.intro.title": "How to play Endless Empire",
+  "endless.intro.tools": "switch the tool on in the Empire panel and drag on the map, along your border or out from supplied land.",
+  "endless.intro.tools_title": "Fortify and Road:",
+  "endless.intro.unrest": "grows on unsupplied land and in an overloaded administration. At 100 % the blinking regions break away. Calm it, send a garrison or improve supply.",
+  "endless.intro.unrest_title": "Unrest:",
+  "endless.msg.road_built": "Supply road built ({tiles} tiles) for {gold} gold.",
+  "endless.panel.from_garrison": "garrisons",
+  "endless.tool.fortify": "Fortify",
+  "endless.tool.fortify_hint": "Fortify the border\nDrag along your own border on the map. Defense posts are built along it at regular gaps and the posts already standing there are upgraded. Each post costs the usual price. Esc or right click cancels.",
+  "endless.tool.fortify_label": "≈ {n} defense posts",
+  "endless.tool.road": "Road",
+  "endless.tool.road_hint": "Supply road\nDrag from supplied land of yours towards a remote region. The strip along the road is supplied while you hold most of it. Price grows with length. Esc or right click cancels.",
+  "endless.tool.road_label": "Road {tiles} tiles · {gold} gold",
+  "endless.tool.road_start_home": "Start on your own supplied land",
   "error_modal": {
     "connection_error": "Connection error!",
     "connection_lost": "Lost connection to the game server and could not reconnect. Refresh the page to try rejoining.",
@@ -1787,7 +1826,7 @@
     "territory_sat_label": "Territory saturation"
   },
   "heads_up_message": {
-    "choose_spawn": "Choose a starting location",
+    "choose_spawn": "Click the country you want to rule",
     "choose_spawn_spectator": "Players are choosing starting locations",
     "dont_show_again": "Don't show again",
     "ffa_collusion": "Reminder: teaming up before the game is not allowed in FFA",
@@ -3990,7 +4029,7 @@
       "sam_info": "SAM Launcher — defends against nuclear strikes by shooting down incoming missiles.",
       "send_boat": "Boats send your troops across water. Right-click an enemy coastline across the water to open the radial menu, then select the boat.",
       "silo_loading": "Your Missile Silo is loading — a nuke can be launched once it's fully ready.",
-      "spawn": "Click anywhere on the map to pick where you spawn.",
+      "spawn": "Click the country you want to rule. You take it over with all its land.",
       "spawn_wait": "Spot picked! You can still move it until the timer runs out — the game starts then.",
       "traitor_info": "Traitors get a large defense debuff for 30 seconds, so be careful.",
       "troop_rate": "This is your troop growth rate. Growth slows down and turns orange once your troops approach half of your max.",
@@ -4008,7 +4047,7 @@
       "launch_atom": "Your silo is armed! Tap a neighbor's territory, open the sword menu and pick Atom Bomb.",
       "propose_alliance": "Allies secure your borders. Tap the nation marked with a target, then tap the handshake to propose an alliance.",
       "send_boat": "Boats send your troops across water. Tap an enemy coastline across the water to open the radial menu, then select the boat.",
-      "spawn": "Tap anywhere on the map to pick where you spawn."
+      "spawn": "Click the country you want to rule. You take it over with all its land."
     },
     "title": "Tutorial"
   },
@@ -4025,6 +4064,7 @@
     "sam_launcher": "SAM Launcher",
     "warship": "Warship"
   },
+  "unit_type.airport": "Airport",
   "update_available": {
     "desktop": "A new version of Endless Realm is available. It will download in the background; reload from the update bar once it is ready.",
     "message": "A new version of Endless Realm is available. The page will now refresh to update."
@@ -4250,6 +4290,7 @@
     "zoom_out": "Zoom Out",
     "zoom_out_desc": "Zoom out the map."
   },
+  "user_setting.build_airport": "Build Airport",
   "username": {
     "account_invalid_chars": "Username can only contain letters, numbers, underscores, hyphens, and single spaces between words.",
     "claim_at_risk": "\"{name}\" is no longer reserved and can be taken by another player at any moment. Resubscribe now to keep it.",

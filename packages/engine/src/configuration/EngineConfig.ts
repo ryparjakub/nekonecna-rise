@@ -428,12 +428,22 @@ export class EngineConfig extends Config {
           UnitType.Factory,
           UnitType.Port,
         );
+      case UnitType.Airport:
+        return this.costWrapper(
+          (numUnits: number) =>
+            Math.min(
+              ENDLESS.airport.maxCost,
+              ENDLESS.airport.cost + numUnits * ENDLESS.airport.costStep,
+            ),
+          UnitType.Airport,
+        );
       case UnitType.TransportShip:
       case UnitType.Shell:
       case UnitType.SAMMissile:
       case UnitType.MIRVWarhead:
       case UnitType.TradeShip:
       case UnitType.Train:
+      case UnitType.Plane:
         return () => 0n;
       default:
         assertNever(type);

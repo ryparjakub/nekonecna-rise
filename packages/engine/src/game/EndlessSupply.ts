@@ -7,13 +7,17 @@
 // (ENDLESS.unrest.evalEveryTicks). Hodnota se počítá pro střed čtverce, takže
 // nezávisí na tom, kterou dlaždicí se kdo zeptal první.
 
+import { SupplyRoad } from "@openfront/engine-api/game/Endless";
 import { TileRef } from "@openfront/engine-api/game/GameMap";
 import { UnitType } from "@openfront/engine-api/game/GameTypes";
 import {
   ENDLESS,
   fortressRange,
+  roadRange,
+  segmentDist2,
   supplyRanges,
 } from "@openfront/engine-lib/configuration/EndlessRules";
+import { countryMap } from "@openfront/engine-lib/game/Countries";
 import { Game, Player } from "./Game";
 
 const CELL_SHIFT = 3;
@@ -28,6 +32,8 @@ interface SupplyCache {
   window: number;
   supplied: Map<number, boolean>;
   levels: Map<number, PlayerLevels>;
+  /** Funkční zásobovací cesty hráče (podle smallID). */
+  roads: Map<number, SupplyRoad[]>;
 }
 
 const caches = new WeakMap<Game, SupplyCache>();
@@ -36,7 +42,7 @@ function cacheFor(game: Game): SupplyCache {
   const window = Math.floor(game.ticks() / ENDLESS.unrest.evalEveryTicks);
   let c = caches.get(game);
   if (c === undefined || c.window !== window) {
-    c = { window, supplied: new Map(), levels: new Map() };
+    c = { window, supplied: new Map(), levels: new Map(), roads: new Map() };
     caches.set(game, c);
   }
   return c;
@@ -63,12 +69,78 @@ function levelsOf(c: SupplyCache, player: Player): PlayerLevels {
   return l;
 }
 
+/**
+ * Funguje cesta? Stát musí držet její začátek a aspoň minOwnedShare bodů
+ * podél ní (dobytý úsek cestu přeruší).
+ */
+export function isRoadActive(
+  game: Game,
+  player: Player,
+  road: SupplyRoad,
+): boolean {
+  const me = player.smallID();
+  if (game.ownerID(road.a) !== me) return false;
+  const ax = game.x(road.a);
+  const ay = game.y(road.a);
+  const bx = game.x(road.b);
+  const by = game.y(road.b);
+  const n = 10;
+  let owned = 0;
+  for (let i = 0; i <= n; i++) {
+    const t = game.ref(
+      Math.round(ax + ((bx - ax) * i) / n),
+      Math.round(ay + ((by - ay) * i) / n),
+    );
+    if (game.ownerID(t) === me) owned++;
+  }
+  return owned / (n + 1) >= ENDLESS.roads.minOwnedShare;
+}
+
+function onActiveRoad(
+  game: Game,
+  c: SupplyCache,
+  player: Player,
+  tile: TileRef,
+): boolean {
+  if (player.roads().length === 0) return false;
+  let active = c.roads.get(player.smallID());
+  if (active === undefined) {
+    active = player.roads().filter((r) => isRoadActive(game, player, r));
+    c.roads.set(player.smallID(), active);
+  }
+  if (active.length === 0) return false;
+  const range = roadRange(player, game.numLandTiles());
+  const r2 = range * range;
+  const px = game.x(tile);
+  const py = game.y(tile);
+  for (const r of active) {
+    const d2 = segmentDist2(
+      px,
+      py,
+      game.x(r.a),
+      game.y(r.a),
+      game.x(r.b),
+      game.y(r.b),
+    );
+    if (d2 <= r2) return true;
+  }
+  return false;
+}
+
 /** Je dlaždice v dosahu zásobování hráče? */
+/** Pole domovského státu hráče: to je zásobené vždy. */
+export function isCoreTile(game: Game, player: Player, tile: TileRef): boolean {
+  const core = player.coreCountry();
+  if (core === 0) return false;
+  return countryMap(game.map())?.countryAt(tile) === core;
+}
+
 export function isTileSupplied(
   game: Game,
   player: Player,
   tile: TileRef,
 ): boolean {
+  if (isCoreTile(game, player, tile)) return true;
   const c = cacheFor(game);
   const cx = game.x(tile) >> CELL_SHIFT;
   const cy = game.y(tile) >> CELL_SHIFT;
@@ -104,6 +176,8 @@ function computeSupplied(
   if (game.hasUnitNearby(tile, r.city(1), UnitType.City, id)) return true;
   if (game.hasUnitNearby(tile, r.port, UnitType.Port, id)) return true;
   if (game.hasUnitNearby(tile, r.factory, UnitType.Factory, id)) return true;
+  if (game.hasUnitNearby(tile, r.airport, UnitType.Airport, id)) return true;
+  if (onActiveRoad(game, c, player, tile)) return true;
   const { maxCityLevel } = levelsOf(c, player);
   if (maxCityLevel > 1) {
     const near = game.nearbyUnits(

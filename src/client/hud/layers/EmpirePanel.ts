@@ -21,27 +21,38 @@ import {
   calmUnrestCost,
   ENDLESS,
   eraThreshold,
+  garrisonRequired,
+  garrisonStrength,
+  garrisonTroops,
+  garrisonUpkeepPerMinute,
+  roadCost,
   researchBonus,
   researchItem,
   researchTicks,
   UNREST_EVALS_PER_MINUTE,
   unrestRates,
 } from "@openfront/engine-lib/configuration/EndlessRules";
-import { renderNumber } from "@openfront/engine-lib/Format";
+import { renderNumber, renderTroops } from "@openfront/engine-lib/Format";
 import { EventBus } from "@openfront/shared/EventBus";
 import { html, LitElement, nothing, svg } from "lit";
 import { customElement, state } from "lit/decorators.js";
 import "../../components/OfIcon";
 import { Controller } from "../../Controller";
-import { GoToPositionEvent } from "../../TransformHandler";
+import { GoToPositionEvent, TransformHandler } from "../../TransformHandler";
 import {
   SendCalmUnrestIntentEvent,
+  SendDragToolIntentEvent,
+  SendGarrisonIntentEvent,
   SendResearchIntentEvent,
 } from "../../Transport";
 import { renderDuration, translateText } from "../../Utils";
 import { GameView, PlayerView } from "../../view";
+import { DragLineTool } from "../DragLineTool";
 import { EndlessIconName, icon } from "../EndlessIcons";
+import { introSeen, showIntro } from "../EndlessIntro";
 import { supplyLens } from "../SupplyLens";
+
+type DragTool = "fortify" | "road";
 
 const TICKS_PER_SECOND = 10;
 
@@ -82,9 +93,14 @@ const gold = (size = 12) =>
 export class EmpirePanel extends LitElement implements Controller {
   public game: GameView;
   public eventBus: EventBus;
+  public transformHandler: TransformHandler;
 
   @state() private visible = false;
   @state() private treeOpen = false;
+  @state() private garrisonOpen = false;
+  /** Právě zapnutý nástroj tažením na mapě. */
+  @state() private activeTool: DragTool | null = null;
+  private dragTool: DragLineTool | null = null;
   /** Zvyšuje se při každém ticku, aby se panel překreslil. */
   @state() private revision = 0;
   /** Která ohrožená oblast se ukáže příštím kliknutím. */
@@ -108,7 +124,14 @@ export class EmpirePanel extends LitElement implements Controller {
   tick() {
     if (!this.visible) return;
     this.revision++;
+    // Úvod jednou na začátku první hry (po výběru státu).
+    if (!this.introChecked && !this.game.inSpawnPhase()) {
+      this.introChecked = true;
+      if (!introSeen() && this.me() !== null) showIntro();
+    }
   }
+
+  private introChecked = false;
 
   private me(): PlayerView | null {
     const p = this.game?.myPlayer();
@@ -135,6 +158,47 @@ export class EmpirePanel extends LitElement implements Controller {
     this.eventBus?.emit(new SendResearchIntentEvent(id));
   }
 
+  /** Herní tooltip (místo systémového title): text a kotva na obrazovce. */
+  @state() private tooltip: {
+    lines: string[];
+    right: number;
+    top: number;
+  } | null = null;
+
+  /** Posluchače, které nad prvkem ukážou tooltip s textem `text`. */
+  private tipOn(text: string) {
+    return (e: Event) => {
+      const el = e.currentTarget as HTMLElement;
+      const r = el.getBoundingClientRect();
+      // HUD je zvětšený přes CSS zoom: pozice fixed se násobí zoomem.
+      const zoom =
+        parseFloat(getComputedStyle(this).getPropertyValue("--hud-zoom")) || 1;
+      this.tooltip = {
+        lines: text.split("\n").filter((l) => l !== ""),
+        right: Math.max(4, window.innerWidth - r.right) / zoom,
+        top: (r.bottom + 6) / zoom,
+      };
+    };
+  }
+
+  private tipOff = () => {
+    this.tooltip = null;
+  };
+
+  private renderTooltip() {
+    const t = this.tooltip;
+    if (t === null || t.lines.length === 0) return nothing;
+    const [head, ...rest] = t.lines;
+    return html`<div
+      class="pointer-events-none fixed z-[3000] max-w-[260px] rounded-lg border border-amber-300/40 bg-slate-950/95 px-3 py-2 text-xs leading-snug text-white shadow-xl"
+      style="right:${t.right}px;top:${t.top}px"
+      role="tooltip"
+    >
+      <div class="font-bold text-amber-300">${head}</div>
+      ${rest.map((l) => html`<div class="mt-1 text-white/85">${l}</div>`)}
+    </div>`;
+  }
+
   render() {
     if (!this.visible || this.game.inSpawnPhase()) return nothing;
     const me = this.me();
@@ -145,12 +209,14 @@ export class EmpirePanel extends LitElement implements Controller {
       <div
         class="hud-panel rounded-l-lg p-2 text-white text-sm w-[250px] max-w-[90vw] select-none"
         @contextmenu=${(e: Event) => e.preventDefault()}
+        @click=${this.tipOff}
         data-revision=${this.revision}
       >
         ${this.renderEconomy(me)} ${this.renderMeters(me, view)}
-        ${this.renderActions(me, view)}
+        ${this.renderActions(me, view)} ${this.renderTools(me, view)}
+        ${this.garrisonOpen ? this.renderGarrisons(me, view) : nothing}
       </div>
-      ${this.treeOpen ? this.renderTree(me) : nothing}
+      ${this.treeOpen ? this.renderTree(me) : nothing} ${this.renderTooltip()}
     `;
   }
 
@@ -200,7 +266,11 @@ export class EmpirePanel extends LitElement implements Controller {
     ].join("\n");
     const atWar = weariness > 0;
     return html`
-      <div class="rounded bg-black/30 px-1.5 py-1" title=${tip}>
+      <div
+        class="rounded bg-black/30 px-1.5 py-1"
+        @mouseenter=${this.tipOn(tip)}
+        @mouseleave=${this.tipOff}
+      >
         <div class="flex items-center justify-between gap-2">
           <span
             class="flex items-center gap-1 font-bold text-amber-300 truncate"
@@ -296,6 +366,9 @@ export class EmpirePanel extends LitElement implements Controller {
         ? `${translateText("endless.panel.from_war")} ${signed(perMin(rates.war))}`
         : "",
       `${translateText("endless.panel.from_calm")} ${signed(-perMin(rates.calm))}`,
+      rates.garrison > 0
+        ? `${translateText("endless.panel.from_garrison")} ${signed(-perMin(rates.garrison))}`
+        : "",
     ]
       .filter((p) => p !== "")
       .join(", ");
@@ -389,7 +462,8 @@ export class EmpirePanel extends LitElement implements Controller {
           active ? "ring-2 ring-sky-400/70" : ""
         } ${pulse ? "animate-pulse" : ""}"
         style="width:${size}px;height:${size}px"
-        title=${tip}
+        @mouseenter=${this.tipOn(tip)}
+        @mouseleave=${this.tipOff}
         @click=${onClick}
       >
         <svg
@@ -481,6 +555,7 @@ export class EmpirePanel extends LitElement implements Controller {
     const calmCost = calmUnrestCost(me.gdp());
     const canCalm = view.unrest > 0 && me.gold() >= calmCost;
     const risks = view.risks.length;
+    const garrisons = (view.garrisons ?? []).length;
     const active = view.active;
     const done = active ? this.progress(active.startTick, active.endTick) : 0;
     return html`
@@ -488,9 +563,12 @@ export class EmpirePanel extends LitElement implements Controller {
         <button
           class="flex items-center gap-1 ${iconButton(canCalm)}"
           ?disabled=${!canCalm}
-          title=${translateText("endless.panel.hint_calm", {
-            value: u.calmAction.amount,
-          })}
+          @mouseenter=${this.tipOn(
+            translateText("endless.panel.hint_calm", {
+              value: u.calmAction.amount,
+            }),
+          )}
+          @mouseleave=${this.tipOff}
           @click=${() => this.eventBus?.emit(new SendCalmUnrestIntentEvent())}
         >
           <span class="text-pink-300">${icon("calm", 14)}</span>
@@ -501,7 +579,8 @@ export class EmpirePanel extends LitElement implements Controller {
           risks > 0
             ? html`<button
                 class="relative rounded bg-red-700/80 px-2 py-0.5 hover:bg-red-600 animate-pulse"
-                title=${translateText("endless.panel.risk_regions", { n: risks })}
+                @mouseenter=${this.tipOn(translateText("endless.panel.risk_regions", { n: risks }))}
+                @mouseleave=${this.tipOff}
                 @click=${() => this.showRisk()}
               >
                 ${icon("pin", 14)}
@@ -512,9 +591,35 @@ export class EmpirePanel extends LitElement implements Controller {
               </button>`
             : nothing
         }
+        ${
+          risks > 0 || garrisons > 0
+            ? html`<button
+                class="relative rounded border px-2 py-0.5 transition ${
+                  this.garrisonOpen
+                    ? "border-amber-300 bg-amber-400/20 text-amber-200"
+                    : "border-gray-400 text-amber-200 hover:bg-white/10"
+                }"
+                data-garrison-toggle
+                @mouseenter=${this.tipOn(translateText("endless.garrison.hint_open"))}
+                @mouseleave=${this.tipOff}
+                @click=${() => (this.garrisonOpen = !this.garrisonOpen)}
+              >
+                ${icon("garrison", 14)}
+                ${
+                  garrisons > 0
+                    ? html`<span
+                        class="absolute -right-1 -top-1 rounded-full bg-amber-500 px-1 text-[9px] font-bold text-black"
+                        >${garrisons}</span
+                      >`
+                    : nothing
+                }
+              </button>`
+            : nothing
+        }
         <button
           class="relative ml-auto flex items-center gap-1 rounded border border-gray-400 px-2 py-0.5 hover:bg-white/10"
-          title=${translateText("endless.panel.open")}
+          @mouseenter=${this.tipOn(translateText("endless.panel.open"))}
+          @mouseleave=${this.tipOff}
           @click=${() => (this.treeOpen = !this.treeOpen)}
         >
           <span class="text-sky-300">${icon("research", 14)}</span>
@@ -531,6 +636,281 @@ export class EmpirePanel extends LitElement implements Controller {
                   >${translateText("endless.panel.research")}</span
                 >`
           }
+        </button>
+      </div>
+    `;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Nástroje tažením: opevnit hranici, zásobovací cesta
+  // ---------------------------------------------------------------------------
+
+  private renderTools(me: PlayerView, view: EndlessPlayerView) {
+    const roadsLeft = ENDLESS.roads.maxRoads - (view.roads ?? []).length;
+    const tool = (
+      id: DragTool,
+      iconName: EndlessIconName,
+      color: string,
+      enabled: boolean,
+    ) => {
+      const on = this.activeTool === id;
+      return html`<button
+        class="flex flex-1 items-center justify-center gap-1 rounded border px-1.5 py-0.5 text-[10px] transition ${
+          on
+            ? "border-amber-300 bg-amber-400/25 text-amber-100"
+            : enabled
+              ? "border-gray-400 hover:bg-white/10"
+              : "border-gray-700 text-gray-500 cursor-not-allowed"
+        }"
+        ?disabled=${!enabled}
+        data-tool=${id}
+        @mouseenter=${this.tipOn(translateText(`endless.tool.${id}_hint`))}
+        @mouseleave=${this.tipOff}
+        @click=${() => this.toggleTool(id)}
+      >
+        <span class=${color}>${icon(iconName, 13)}</span>
+        ${translateText(`endless.tool.${id}`)}
+      </button>`;
+    };
+    return html`<div class="mt-1 flex items-center gap-1">
+      ${tool("fortify", "fortification", "text-amber-300", true)}
+      ${tool("road", "logistics", "text-orange-300", roadsLeft > 0)}
+      <button
+        class="rounded border border-gray-400 px-1.5 py-0.5 hover:bg-white/10"
+        data-intro-open
+        @mouseenter=${this.tipOn(translateText("endless.intro.title"))}
+        @mouseleave=${this.tipOff}
+        @click=${() => showIntro()}
+      >
+        ${icon("help", 13)}
+      </button>
+    </div>`;
+  }
+
+  /** Zapne nebo vypne nástroj tažením. */
+  private toggleTool(tool: DragTool) {
+    this.dragTool?.close();
+    this.dragTool = null;
+    if (this.activeTool === tool) {
+      this.activeTool = null;
+      return;
+    }
+    this.activeTool = tool;
+    this.dragTool = new DragLineTool({
+      color: tool === "fortify" ? "#fbbf24" : "#fb923c",
+      label: (x1, y1, x2, y2) => this.toolLabel(tool, x1, y1, x2, y2),
+      onDone: (x1, y1, x2, y2) => {
+        this.activeTool = null;
+        this.dragTool = null;
+        const a = this.tileAt(x1, y1);
+        const b = this.tileAt(x2, y2);
+        if (a === null || b === null) return;
+        this.eventBus?.emit(new SendDragToolIntentEvent(tool, a, b));
+      },
+      onCancel: () => {
+        this.activeTool = null;
+        this.dragTool = null;
+      },
+    });
+    this.dragTool.open();
+  }
+
+  private tileAt(x: number, y: number): number | null {
+    if (!this.transformHandler) return null;
+    const c = this.transformHandler.screenToWorldCoordinates(x, y);
+    if (!this.game.isValidCoord(c.x, c.y)) return null;
+    return this.game.ref(c.x, c.y);
+  }
+
+  /** Popisek u kurzoru: délka tahu, cena nebo počet postů, varování. */
+  private toolLabel(
+    tool: DragTool,
+    x1: number,
+    y1: number,
+    x2: number,
+    y2: number,
+  ): string {
+    const a = this.tileAt(x1, y1);
+    const b = this.tileAt(x2, y2);
+    if (a === null || b === null) return "";
+    const len = Math.sqrt(this.game.euclideanDistSquared(a, b));
+    const me = this.me();
+    if (tool === "fortify") {
+      const posts = Math.min(
+        ENDLESS.fortify.maxPosts,
+        Math.round(len / ENDLESS.fortify.spacingTiles) + 1,
+      );
+      return translateText("endless.tool.fortify_label", { n: posts });
+    }
+    const tiles = Math.round(Math.min(ENDLESS.roads.maxLength, len));
+    if (me === null || this.game.owner(a) !== me) {
+      return translateText("endless.tool.road_start_home");
+    }
+    return translateText("endless.tool.road_label", {
+      tiles,
+      gold: renderNumber(roadCost(tiles)),
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Posádky: vojáci odvelení do ohrožených oblastí
+  // ---------------------------------------------------------------------------
+
+  /** Posádky a ohrožené oblasti bez posádky, v pořadí na mapě. */
+  private garrisonRows(view: EndlessPlayerView) {
+    const near = (a: number, b: number, r: number) =>
+      this.game.euclideanDistSquared(a, b) <= r * r;
+    const rows = (view.garrisons ?? []).map((g) => ({
+      ...g,
+      risk: view.risks.some((r) => near(g.tile, r.tile, g.radius)),
+    }));
+    for (const r of view.risks) {
+      if (rows.some((g) => near(g.tile, r.tile, g.radius))) continue;
+      rows.push({ tile: r.tile, radius: r.radius, troops: 0, risk: true });
+    }
+    return rows;
+  }
+
+  private sendGarrison(tile: number, troops: number) {
+    this.eventBus?.emit(new SendGarrisonIntentEvent(tile, troops));
+  }
+
+  private goTo(tile: number) {
+    this.eventBus?.emit(
+      new GoToPositionEvent(this.game.x(tile), this.game.y(tile)),
+    );
+  }
+
+  private renderGarrisons(me: PlayerView, view: EndlessPlayerView) {
+    const rows = this.garrisonRows(view);
+    const upkeep = garrisonUpkeepPerMinute(me);
+    const held = garrisonTroops(me);
+    const free = me.troops();
+    return html`
+      <div
+        class="mt-1.5 rounded-md border border-amber-300/30 bg-black/30 p-1.5"
+        data-garrison-panel
+      >
+        <div
+          class="mb-1 flex items-center gap-1 text-xs font-bold text-amber-200"
+        >
+          ${icon("garrison", 13)} ${translateText("endless.garrison.title")}
+          <button
+            class="ml-auto rounded p-0.5 text-gray-300 hover:bg-white/10"
+            @click=${() => (this.garrisonOpen = false)}
+          >
+            ${icon("close", 11)}
+          </button>
+        </div>
+        ${
+          rows.length === 0
+            ? html`<div class="text-[11px] text-white/70">
+                ${translateText("endless.garrison.none")}
+              </div>`
+            : rows.map((g, i) => this.renderGarrisonRow(g, i, free))
+        }
+        <div
+          class="mt-1 flex items-center gap-2 border-t border-white/10 pt-1 text-[10px] text-white/80"
+          @mouseenter=${this.tipOn(translateText("endless.garrison.hint_cost"))}
+          @mouseleave=${this.tipOff}
+        >
+          <span class="flex items-center gap-0.5"
+            >${icon("troops", 11)} ${renderTroops(held)}</span
+          >
+          <span class="flex items-center gap-0.5 text-amber-200"
+            >${gold(10)} −${renderNumber(Math.round(upkeep))}/min</span
+          >
+        </div>
+      </div>
+    `;
+  }
+
+  private renderGarrisonRow(
+    g: { tile: number; radius: number; troops: number; risk: boolean },
+    i: number,
+    free: number,
+  ) {
+    const need = garrisonRequired(g.radius);
+    const s = garrisonStrength(g);
+    const full = s >= 1;
+    const step = Math.max(1, Math.round(need / 4));
+    const color = full ? GOOD : g.risk ? BAD : WARN;
+    const state = full
+      ? translateText("endless.garrison.held")
+      : g.risk
+        ? translateText("endless.garrison.threat")
+        : translateText("endless.garrison.partial");
+    const tip = [
+      `${translateText("endless.garrison.region", { n: i + 1 })}: ${state}`,
+      translateText("endless.garrison.need", {
+        need: renderTroops(need),
+        have: renderTroops(g.troops),
+      }),
+      translateText("endless.garrison.hint_row"),
+    ].join("\n");
+    const canAdd = free > 1 && !full;
+    const btn = (enabled: boolean) =>
+      `rounded border p-0.5 transition ${
+        enabled
+          ? "border-gray-400 hover:bg-white/10"
+          : "border-gray-700 text-gray-500 cursor-not-allowed"
+      }`;
+    return html`
+      <div class="mt-0.5 flex items-center gap-1" data-garrison-row>
+        <button
+          class="rounded p-0.5 hover:bg-white/10 ${g.risk && !full ? "text-red-300 animate-pulse" : "text-gray-200"}"
+          @mouseenter=${this.tipOn(tip)}
+          @mouseleave=${this.tipOff}
+          @click=${() => this.goTo(g.tile)}
+        >
+          ${icon("pin", 13)}
+        </button>
+        <div
+          class="relative h-3.5 flex-1 overflow-hidden rounded bg-black/50"
+          @mouseenter=${this.tipOn(tip)}
+          @mouseleave=${this.tipOff}
+        >
+          <div
+            class="h-full rounded"
+            style="width:${Math.round(s * 100)}%;background:${color}"
+          ></div>
+          <span
+            class="absolute inset-0 flex items-center justify-center text-[9px] font-bold text-white"
+            style="text-shadow:0 0 2px #000"
+            >${renderTroops(g.troops)} / ${renderTroops(need)}</span
+          >
+        </div>
+        <button
+          class=${btn(g.troops > 0)}
+          ?disabled=${g.troops <= 0}
+          @click=${() => this.sendGarrison(g.tile, Math.max(0, g.troops - step))}
+        >
+          ${icon("minus", 11)}
+        </button>
+        <button
+          class=${btn(canAdd)}
+          ?disabled=${!canAdd}
+          @click=${() => this.sendGarrison(g.tile, Math.min(need, g.troops + step))}
+        >
+          ${icon("plus", 11)}
+        </button>
+        <button
+          class="${btn(canAdd)} text-emerald-300"
+          ?disabled=${!canAdd}
+          @mouseenter=${this.tipOn(translateText("endless.garrison.hint_full"))}
+          @mouseleave=${this.tipOff}
+          @click=${() => this.sendGarrison(g.tile, need)}
+        >
+          ${icon("check", 11)}
+        </button>
+        <button
+          class="${btn(g.troops > 0)} text-red-300"
+          ?disabled=${g.troops <= 0}
+          @mouseenter=${this.tipOn(translateText("endless.garrison.hint_release"))}
+          @mouseleave=${this.tipOff}
+          @click=${() => this.sendGarrison(g.tile, 0)}
+        >
+          ${icon("close", 11)}
         </button>
       </div>
     `;
@@ -639,7 +1019,8 @@ export class EmpirePanel extends LitElement implements Controller {
         class="group flex flex-col items-center ${
           disabled && !running ? "opacity-50 cursor-not-allowed" : ""
         }"
-        title=${tip}
+        @mouseenter=${this.tipOn(tip)}
+        @mouseleave=${this.tipOff}
         ?disabled=${disabled}
         @click=${() => this.startResearch(id)}
       >

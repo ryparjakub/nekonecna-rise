@@ -6,6 +6,8 @@ import {
 } from "@openfront/engine-api/game/GameTypes";
 import {
   calmUnrestCost,
+  garrisonRequired,
+  garrisonUpkeepPerMinute,
   ENDLESS,
   eraForGdp,
   eraThreshold,
@@ -13,9 +15,17 @@ import {
   researchTicks,
   unrestRates,
 } from "@openfront/engine-lib/configuration/EndlessRules";
+import { mineralMap } from "@openfront/engine-lib/game/Minerals";
 import { AttackExecution } from "@openfront/engine/execution/AttackExecution";
 import { CalmUnrestExecution } from "@openfront/engine/execution/CalmUnrestExecution";
+import { ConstructionExecution } from "@openfront/engine/execution/ConstructionExecution";
+import { DragToolExecution } from "@openfront/engine/execution/DragToolExecution";
 import { EndlessExecution } from "@openfront/engine/execution/EndlessExecution";
+import {
+  FactoryExecution,
+  factoryGoldPerSecond,
+} from "@openfront/engine/execution/FactoryExecution";
+import { GarrisonExecution } from "@openfront/engine/execution/GarrisonExecution";
 import { ResearchExecution } from "@openfront/engine/execution/ResearchExecution";
 import { SpawnExecution } from "@openfront/engine/execution/SpawnExecution";
 import { UpgradeStructureExecution } from "@openfront/engine/execution/UpgradeStructureExecution";
@@ -172,6 +182,199 @@ describe("Nekonečný režim", () => {
     executeTicks(game, ENDLESS.unrest.evalEveryTicks + 1);
     expect(game.owner(marked.tile)).not.toBe(player);
     expect(player.secessionRisks().length).toBe(0);
+  });
+
+  test("posádka drží ohroženou oblast, stojí vojáky i zlato a tlumí nepokoje", async () => {
+    const { game, player } = await endlessGame();
+    grantSquare(game, player, 0, 0, 100);
+    player.setUnrest(ENDLESS.unrest.riskShowAt + 10);
+    executeTicks(game, ENDLESS.unrest.evalEveryTicks + 1);
+    const risk = player.secessionRisks()[0];
+    expect(risk).toBeDefined();
+
+    // Mimo ohroženou oblast posádka nevznikne.
+    game.addExecution(new GarrisonExecution(player, player.spawnTile()!, 1000));
+    executeTicks(game, 1);
+    expect(player.garrisons().length).toBe(0);
+
+    const need = garrisonRequired(risk.radius);
+    player.addTroops(need * 3);
+    const capBefore = game.config().maxTroops(player);
+    const troopsBefore = player.troops();
+    game.addExecution(new GarrisonExecution(player, risk.tile, need));
+    executeTicks(game, 1);
+    expect(player.garrisons()).toEqual([
+      { tile: risk.tile, radius: risk.radius, troops: need },
+    ]);
+    expect(player.troops()).toBeLessThan(troopsBefore - need / 2);
+    expect(game.config().maxTroops(player)).toBeCloseTo(capBefore - need, -2);
+    const view = (player as PlayerImpl).endlessView();
+    expect(view.garrisons.length).toBe(1);
+    expect(garrisonUpkeepPerMinute(player)).toBeCloseTo(
+      need * ENDLESS.garrison.goldPerTroopPerMinute,
+    );
+    const r = unrestRates(player, 0.5, 0.2);
+    expect(r.garrison).toBeCloseTo(ENDLESS.garrison.suppressPerEval);
+
+    // Při krizi se plně obsazená oblast neodtrhne.
+    player.addGold(1_000_000n);
+    const goldBefore = player.gold();
+    player.setUnrest(99.9);
+    executeTicks(game, ENDLESS.unrest.evalEveryTicks + 1);
+    expect(game.owner(risk.tile)).toBe(player);
+    expect(player.gold()).toBeLessThan(goldBefore);
+    expect(player.secessionRisks().some((x) => x.tile === risk.tile)).toBe(
+      false,
+    );
+
+    // Uložení a obnovení posádku zachová.
+    const { restored } = await roundTrip(game, "plains");
+    expect(restored.player(player.id()).garrisons()).toEqual(
+      player.garrisons(),
+    );
+
+    // Rozpuštění vrátí vojáky do armády.
+    const troopsHeld = player.troops();
+    game.addExecution(new GarrisonExecution(player, risk.tile, 0));
+    executeTicks(game, 1);
+    expect(player.garrisons().length).toBe(0);
+    expect(player.troops()).toBeGreaterThan(troopsHeld + need / 2);
+  });
+
+  test("letiště zásobuje okolí a lety mezi letišti vynášejí zlato", async () => {
+    const { game, player } = await endlessGame();
+    grantSquare(game, player, 0, 0, 100);
+    player.addGold(50_000_000n);
+    const far = game.ref(12, 12);
+    expect(isTileSupplied(game, player, far)).toBe(false);
+    for (const [x, y] of [
+      [10, 10],
+      [90, 90],
+    ]) {
+      game.addExecution(
+        new ConstructionExecution(player, UnitType.Airport, game.ref(x, y)),
+      );
+    }
+    executeTicks(game, ENDLESS.unrest.evalEveryTicks + 2);
+    expect(isTileSupplied(game, player, far)).toBe(true);
+
+    const goldBefore = player.trainGold() + player.tradeGold();
+    let sawPlane = false;
+    for (let i = 0; i < ENDLESS.airport.flightEveryTicks * 3; i++) {
+      // Velký nezásobený čtverec by se jinak rozpadal na odtržené státy.
+      player.setUnrest(0);
+      executeTicks(game, 1);
+      if (player.units(UnitType.Plane).length > 0) sawPlane = true;
+    }
+    expect(sawPlane).toBe(true);
+    expect(player.trainGold() + player.tradeGold()).toBeGreaterThan(goldBefore);
+    expect(player.units(UnitType.Plane).length).toBeLessThanOrEqual(
+      ENDLESS.airport.maxPlanesPerAirport * 2,
+    );
+
+    // Uložení a obnovení za letu.
+    const { restored } = await roundTrip(game, "plains");
+    expect(restored.player(player.id()).units(UnitType.Airport).length).toBe(2);
+  });
+
+  test("továrna na nerostném ložisku vydělává desetkrát víc", async () => {
+    const { game, player } = await endlessGame();
+    const minerals = mineralMap(game.map());
+    expect(minerals.centers.length).toBeGreaterThan(0);
+    const c = minerals.centers[0];
+    expect(minerals.isDeposit(c)).toBe(true);
+    // Stejná ložiska při každém načtení mapy (engine i klient).
+    expect(mineralMap(game.map())).toBe(minerals);
+
+    for (const t of game.bfs(
+      c,
+      (_, t) => game.euclideanDistSquared(c, t) < 400,
+    )) {
+      if (game.isLand(t)) player.conquer(t);
+    }
+    player.addGold(50_000_000n);
+    let plain: TileRef | null = null;
+    for (const t of game.bfs(
+      c,
+      (_, t) => game.euclideanDistSquared(c, t) < 400,
+    )) {
+      if (
+        game.isLand(t) &&
+        !minerals.isDeposit(t) &&
+        game.euclideanDistSquared(c, t) > 100
+      ) {
+        plain = t;
+        break;
+      }
+    }
+    expect(plain).not.toBeNull();
+    const onDeposit = player.buildUnit(UnitType.Factory, c, {});
+    const offDeposit = player.buildUnit(UnitType.Factory, plain!, {});
+    const rich = factoryGoldPerSecond(game, onDeposit);
+    const poor = factoryGoldPerSecond(game, offDeposit);
+    expect(poor).toBeGreaterThan(0n);
+    expect(Number(rich) / Number(poor)).toBeCloseTo(
+      ENDLESS.minerals.depositMultiplier,
+      0,
+    );
+
+    // Výroba jde do pokladny každou sekundu.
+    game.addExecution(new FactoryExecution(onDeposit));
+    const before = player.tradeGold();
+    executeTicks(game, 21);
+    expect(player.tradeGold()).toBeGreaterThan(before);
+  });
+
+  test("opevnění tažením postaví posty podél vlastní hranice", async () => {
+    const { game, player } = await endlessGame();
+    grantSquare(game, player, 20, 20, 60);
+    player.addGold(100_000_000n);
+    // Táhne se podél horní hranice čtverce (y = 20).
+    game.addExecution(
+      new DragToolExecution(
+        player,
+        "fortify",
+        game.ref(22, 21),
+        game.ref(78, 21),
+      ),
+    );
+    executeTicks(game, 2);
+    const posts = player.units(UnitType.DefensePost);
+    expect(posts.length).toBeGreaterThanOrEqual(3);
+    expect(posts.length).toBeLessThanOrEqual(ENDLESS.fortify.maxPosts);
+    for (const p of posts) {
+      expect(game.y(p.tile())).toBeLessThanOrEqual(
+        20 + ENDLESS.fortify.snapTiles,
+      );
+    }
+  });
+
+  test("zásobovací cesta zásobuje pás kolem sebe, dokud ji stát drží", async () => {
+    const { game, player } = await endlessGame();
+    grantSquare(game, player, 0, 0, 100);
+    const capital = player.spawnTile() as TileRef;
+    const far = game.ref(95, 50);
+    expect(isTileSupplied(game, player, far)).toBe(false);
+    player.addGold(10_000_000n);
+    const goldBefore = player.gold();
+    game.addExecution(
+      new DragToolExecution(player, "road", capital, game.ref(95, 52)),
+    );
+    executeTicks(game, ENDLESS.unrest.evalEveryTicks + 2);
+    expect(player.roads().length).toBe(1);
+    expect(player.gold()).toBeLessThan(goldBefore);
+    expect(isTileSupplied(game, player, far)).toBe(true);
+    expect((player as PlayerImpl).endlessView().roads.length).toBe(1);
+
+    // Mimo zásobené území cesta nezačne.
+    game.addExecution(
+      new DragToolExecution(player, "road", game.ref(98, 98), game.ref(60, 98)),
+    );
+    executeTicks(game, 1);
+    expect(player.roads().length).toBe(1);
+
+    const { restored } = await roundTrip(game, "plains");
+    expect(restored.player(player.id()).roads()).toEqual(player.roads());
   });
 
   test("obranný post jde vylepšit na pevnost jen v nekonečném režimu", async () => {
