@@ -44,6 +44,7 @@ import { SAMMissileExecutionSnapshot } from "../execution/SAMMissileExecution";
 import { ShellExecutionSnapshot } from "../execution/ShellExecution";
 import { SpawnExecutionSnapshot } from "../execution/SpawnExecution";
 import { SpawnTimerExecutionSnapshot } from "../execution/SpawnTimerExecution";
+import { EventChoiceExecutionSnapshot } from "../execution/StewardshipExecution";
 import { TargetPlayerExecutionSnapshot } from "../execution/TargetPlayerExecution";
 import { TradeShipExecutionSnapshot } from "../execution/TradeShipExecution";
 import { TrainExecutionSnapshot } from "../execution/TrainExecution";
@@ -97,6 +98,7 @@ export const EXECUTION_SNAPSHOT_TYPES = [
   ResearchExecutionSnapshot,
   CalmUnrestExecutionSnapshot,
   GarrisonExecutionSnapshot,
+  EventChoiceExecutionSnapshot,
   DragToolExecutionSnapshot,
   AirportExecutionSnapshot,
   PlaneExecutionSnapshot,

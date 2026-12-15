@@ -2,6 +2,7 @@ import type {
   EndlessPlayerView,
   Garrison,
   ResearchId,
+  Stewardship,
   SupplyRoad,
 } from "@openfront/engine-api/game/Endless";
 import { TileRef } from "@openfront/engine-api/game/GameMap";
@@ -48,6 +49,13 @@ const userSettings: UserSettings = new UserSettings();
 const FRIENDLY_TINT_TARGET = { r: 0, g: 255, b: 0, a: 1 };
 const EMBARGO_TINT_TARGET = { r: 255, g: 0, b: 0, a: 1 };
 const BORDER_TINT_RATIO = 0.35;
+
+const NO_STEWARDSHIP: Stewardship = {
+  goal: 0,
+  event: null,
+  nextEventAt: -1,
+  modifiers: [],
+};
 
 export class PlayerView implements PlayerLike {
   public anonymousName: string | null = null;
@@ -394,12 +402,22 @@ export class PlayerView implements PlayerLike {
     return this.state.smallID;
   }
 
+  /** Nekonečný režim: hráč spravuje zemi, takže nese její jméno. */
+  private countryName(): string | undefined {
+    const core = this.state.endless?.coreCountry ?? 0;
+    if (core === 0 || this.type() !== PlayerType.Human) return undefined;
+    return this.game.countryMap()?.nameOf(core);
+  }
   name(): string {
+    const country = this.countryName();
+    if (country !== undefined) return country;
     return this.anonymousName !== null && userSettings.anonymousNames()
       ? this.anonymousName
       : this.static.name;
   }
   displayName(): string {
+    const country = this.countryName();
+    if (country !== undefined) return country;
     return this.anonymousName !== null && userSettings.anonymousNames()
       ? this.anonymousName
       : this.static.displayName;
@@ -478,6 +496,10 @@ export class PlayerView implements PlayerLike {
 
   garrisons(): readonly Garrison[] {
     return this.state.endless?.garrisons ?? [];
+  }
+
+  stewardship(): Stewardship {
+    return this.state.endless?.steward ?? NO_STEWARDSHIP;
   }
 
   roads(): readonly SupplyRoad[] {

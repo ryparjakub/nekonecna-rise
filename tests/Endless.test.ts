@@ -8,8 +8,12 @@ import {
   calmUnrestCost,
   garrisonRequired,
   garrisonUpkeepPerMinute,
+  choiceGold,
+  economyFactor,
   ENDLESS,
   eraForGdp,
+  eventData,
+  goalAt,
   eraThreshold,
   researchCost,
   researchTicks,
@@ -28,6 +32,7 @@ import {
 import { GarrisonExecution } from "@openfront/engine/execution/GarrisonExecution";
 import { ResearchExecution } from "@openfront/engine/execution/ResearchExecution";
 import { SpawnExecution } from "@openfront/engine/execution/SpawnExecution";
+import { EventChoiceExecution } from "@openfront/engine/execution/StewardshipExecution";
 import { UpgradeStructureExecution } from "@openfront/engine/execution/UpgradeStructureExecution";
 import { isTileSupplied } from "@openfront/engine/game/EndlessSupply";
 import { Game, Player } from "@openfront/engine/game/Game";
@@ -318,10 +323,10 @@ describe("Nekonečný režim", () => {
       0,
     );
 
-    // Výroba jde do pokladny každou sekundu.
+    // Výroba jde do pokladny každých 5 sekund.
     game.addExecution(new FactoryExecution(onDeposit));
     const before = player.tradeGold();
-    executeTicks(game, 21);
+    executeTicks(game, 61);
     expect(player.tradeGold()).toBeGreaterThan(before);
   });
 
@@ -545,6 +550,85 @@ describe("Nekonečný režim", () => {
     expect(p.era()).toBe(4);
     expect(p.warWeariness()).toBe(33);
     expect(p.peace()).toBe(0.5);
+  });
+
+  test("úkol státu se po splnění vyplatí a přijde další", async () => {
+    const { game, player } = await endlessGame();
+    while (game.inSpawnPhase()) executeTicks(game, 1);
+    const goal = goalAt(0);
+    expect(goal.kind).toBe("units");
+    grantSquare(game, player, 0, 0, 100);
+    for (let i = 0; i < goal.target; i++) {
+      player.buildUnit(goal.unit as UnitType, game.ref(10 + i * 30, 10), {});
+    }
+    const before = player.gold();
+    executeTicks(game, ENDLESS.unrest.evalEveryTicks + 1);
+    expect(player.stewardship().goal).toBe(1);
+    expect(player.gold() - before).toBeGreaterThanOrEqual(BigInt(goal.reward));
+  });
+
+  test("událost přijde, volba stojí zlato a tlumí nepokoje", async () => {
+    const { game, player } = await endlessGame();
+    while (game.inSpawnPhase()) executeTicks(game, 1);
+    player.setStewardship({
+      ...player.stewardship(),
+      nextEventAt: game.ticks(),
+    });
+    executeTicks(game, ENDLESS.unrest.evalEveryTicks + 1);
+    expect(player.stewardship().event).not.toBeNull();
+
+    player.setStewardship({
+      ...player.stewardship(),
+      event: { id: "festival", tile: null, expiresAt: game.ticks() + 900 },
+    });
+    player.addGold(5_000_000n);
+    player.setUnrest(50);
+    const cost = -choiceGold(player, eventData("festival")!.choices[0]);
+    const before = player.gold();
+    game.addExecution(new EventChoiceExecution(player, 0));
+    executeTicks(game, 1);
+    expect(player.stewardship().event).toBeNull();
+    expect(before - player.gold()).toBeGreaterThanOrEqual(BigInt(cost) - 1000n);
+    expect(player.unrest()).toBeLessThan(40);
+  });
+
+  test("bez rozhodnutí platí poslední volba a vliv události mění příjem", async () => {
+    const { game, player } = await endlessGame();
+    while (game.inSpawnPhase()) executeTicks(game, 1);
+    player.setStewardship({
+      ...player.stewardship(),
+      nextEventAt: game.ticks() + 100_000,
+      event: { id: "boom", tile: null, expiresAt: game.ticks() },
+    });
+    const before = player.gold();
+    executeTicks(game, ENDLESS.unrest.evalEveryTicks + 1);
+    expect(player.stewardship().event).toBeNull();
+    expect(player.gold() - before).toBeGreaterThanOrEqual(
+      BigInt(ENDLESS.events.minGdp),
+    );
+
+    const base = economyFactor(player);
+    player.setStewardship({
+      ...player.stewardship(),
+      event: { id: "trade_fair", tile: null, expiresAt: game.ticks() + 900 },
+    });
+    player.addGold(5_000_000n);
+    game.addExecution(new EventChoiceExecution(player, 0));
+    executeTicks(game, 1);
+    expect(player.stewardship().modifiers.length).toBe(1);
+    expect(economyFactor(player)).toBeCloseTo(base * 1.25, 2);
+
+    const { restored } = await roundTrip(game, "plains");
+    const p = restored.player(player.id());
+    expect(p.stewardship().modifiers[0].gold).toBeCloseTo(1.25, 5);
+    expect(p.stewardship().nextEventAt).toBe(player.stewardship().nextEventAt);
+
+    player.setStewardship({
+      ...player.stewardship(),
+      modifiers: [{ id: "trade_fair", gold: 1.25, until: game.ticks() }],
+    });
+    executeTicks(game, ENDLESS.unrest.evalEveryTicks + 1);
+    expect(player.stewardship().modifiers.length).toBe(0);
   });
 
   test("bez nekonečného režimu se pravidla nemění", async () => {

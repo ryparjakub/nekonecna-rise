@@ -48,6 +48,7 @@ import { NationExecution } from "./NationExecution";
 import { PlayerExecution } from "./PlayerExecution";
 import { canStartResearch, startResearch } from "./ResearchExecution";
 import { SpawnExecution } from "./SpawnExecution";
+import { updateStewardship } from "./StewardshipExecution";
 
 /** Pod tuto hranici varování o nepokojích se znovu ohlásí. */
 const UNREST_WARNINGS = [50, 80, 95] as const;
@@ -158,6 +159,7 @@ export class EndlessExecution implements Execution {
     const supplied = p.supplied() * (1 - u.smoothing) + (ok / k) * u.smoothing;
     p.setSupplyStats(supplied, overext);
     this.economy(mg, p);
+    updateStewardship(mg, p, this.random);
 
     // Nezásobené území, přetížená správa a dlouhá válka bouří, klid tlumí.
     const delta = unrestRates(p, supplied, overext).total;

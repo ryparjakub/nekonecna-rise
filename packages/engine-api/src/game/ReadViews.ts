@@ -1,4 +1,4 @@
-import type { Garrison, ResearchId } from "./Endless";
+import type { Garrison, ResearchId, Stewardship } from "./Endless";
 import { GameMap, TileRef } from "./GameMap";
 import {
   Gold,
@@ -42,6 +42,8 @@ export interface PlayerLike {
   peace(): number;
   /** Nekonečný režim: posádky v ohrožených oblastech (mimo armádu). */
   garrisons?(): readonly Garrison[];
+  /** Nekonečný režim: úkoly, události a jejich dočasné vlivy na příjem. */
+  stewardship?(): Stewardship;
 }
 
 export interface UnitLike {

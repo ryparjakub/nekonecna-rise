@@ -4,6 +4,7 @@ import {
   ResearchLevels,
   Garrison,
   SecessionRisk,
+  Stewardship,
   SupplyRoad,
 } from "@openfront/engine-api/game/Endless";
 import { GameMap, TileRef } from "@openfront/engine-api/game/GameMap";
@@ -390,6 +391,9 @@ export interface Player extends PlayerLike {
   /** Zásobovací cesty. */
   roads(): readonly SupplyRoad[];
   setRoads(roads: SupplyRoad[]): void;
+  /** Správa země: úkoly, události s rozhodnutím a jejich vlivy. */
+  stewardship(): Stewardship;
+  setStewardship(steward: Stewardship): void;
   /** Dlaždice na pozici index (0 ≤ index < numTilesOwned) pro náhodný vzorek. */
   tileAt(index: number): TileRef;
 

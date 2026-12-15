@@ -55,6 +55,7 @@ export type Intent =
   | ResearchIntent
   | CalmUnrestIntent
   | GarrisonIntent
+  | EventChoiceIntent
   | DragToolIntent;
 
 export type AttackIntent = z.infer<typeof AttackIntentSchema>;
@@ -99,6 +100,7 @@ export type CrowdControlIntent = z.infer<typeof CrowdControlIntentSchema>;
 export type ResearchIntent = z.infer<typeof ResearchIntentSchema>;
 export type CalmUnrestIntent = z.infer<typeof CalmUnrestIntentSchema>;
 export type GarrisonIntent = z.infer<typeof GarrisonIntentSchema>;
+export type EventChoiceIntent = z.infer<typeof EventChoiceIntentSchema>;
 export type DragToolIntent = z.infer<typeof DragToolIntentSchema>;
 export type SetLobbyMapIntent = z.infer<typeof SetLobbyMapIntentSchema>;
 
@@ -573,6 +575,12 @@ export const GarrisonIntentSchema = z.object({
   troops: zb.uint(),
 });
 
+// Nekonečný režim: volba u čekající události správy země.
+export const EventChoiceIntentSchema = z.object({
+  type: z.literal("event_choice"),
+  choice: zb.uint(),
+});
+
 export const CancelAttackIntentSchema = z.object({
   type: z.literal("cancel_attack"),
   attackID: z.string(),
@@ -792,6 +800,7 @@ export const IntentSchema = z.compile(
     ResearchIntentSchema,
     CalmUnrestIntentSchema,
     GarrisonIntentSchema,
+    EventChoiceIntentSchema,
     DragToolIntentSchema,
   ]),
 );

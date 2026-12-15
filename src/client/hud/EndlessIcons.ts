@@ -36,6 +36,8 @@ const PATHS = {
   plus: svg`<path d="M12 5v14M5 12h14"/>`,
   minus: svg`<path d="M5 12h14"/>`,
   check: svg`<path d="M4.5 12.5l5 5L20 7"/>`,
+  goal: svg`<path d="M5 21V4M5 4h12l-2.5 4L17 12H5"/>`,
+  event: svg`<path d="M12 3.5 21.5 20h-19z"/><path d="M12 10v4.5M12 17.2v.01"/>`,
   book: svg`<path d="M4 4.5A1.5 1.5 0 0 1 5.5 3H20v16H5.5A1.5 1.5 0 0 0 4 20.5zM4 20.5A1.5 1.5 0 0 0 5.5 22H20v-3M8 7h8"/>`,
 } satisfies Record<string, SVGTemplateResult>;
 

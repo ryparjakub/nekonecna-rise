@@ -355,6 +355,12 @@ export class WebGLFrameBuilder {
         }
       }
     }
+    // Hráč spravuje zemi: nad mapou má stát nést její jméno (PlayerView.
+    // displayName), takže po výběru země jména přepočítáme.
+    if (coreCountry !== this.namedCountry) {
+      this.namedCountry = coreCountry;
+      this.refreshNames(gameView);
+    }
     const core = this.overlayFor(
       gameView,
       coreCountry,
@@ -374,6 +380,8 @@ export class WebGLFrameBuilder {
    * Nekonečný režim: příznaky polí pro mapu (bit 1 = domovský stát hráče,
    * bit 2 = nerostné ložisko). Staví se jen při změně domovského státu.
    */
+  private namedCountry = 0;
+
   private overlayFor(
     gameView: GameView,
     country: number,

@@ -118,6 +118,11 @@ export class SendGarrisonIntentEvent implements GameEvent {
   ) {}
 }
 
+/** Nekonečný režim: volba u čekající události správy země. */
+export class SendEventChoiceIntentEvent implements GameEvent {
+  constructor(public readonly choice: number) {}
+}
+
 export class SendAllianceRejectIntentEvent implements GameEvent {
   constructor(public readonly requestor: PlayerView) {}
 }
@@ -386,6 +391,9 @@ export class Transport {
         tile: e.tile,
         troops: Math.max(0, Math.round(e.troops)),
       }),
+    );
+    this.subscribe(SendEventChoiceIntentEvent, (e) =>
+      this.sendIntent({ type: "event_choice", choice: e.choice }),
     );
     this.subscribe(SendResearchIntentEvent, (e) =>
       this.sendIntent({ type: "research", research: e.research }),

@@ -64,6 +64,34 @@ export interface SupplyRoad {
   b: number;
 }
 
+/**
+ * Událost s rozhodnutím (endless.json events.list[id]): čeká na volbu hráče
+ * do `expiresAt`, pak se použije poslední volba. `tile` ukazuje místo na
+ * mapě, kterého se týká (nebo null).
+ */
+export interface EndlessEvent {
+  id: string;
+  tile: number | null;
+  expiresAt: number;
+}
+
+/** Dočasná změna příjmu z události: násobí příjem `gold`× do tiku `until`. */
+export interface EndlessModifier {
+  id: string;
+  gold: number;
+  until: number;
+}
+
+/** Správa země: úkoly státu, události s rozhodnutím a jejich dočasné vlivy. */
+export interface Stewardship {
+  /** Index aktuálního úkolu (endless.json goals.list, pak opakované). */
+  goal: number;
+  event: EndlessEvent | null;
+  /** Tik, kdy přijde další událost (-1 = ještě neplánováno). */
+  nextEventAt: number;
+  modifiers: EndlessModifier[];
+}
+
 export interface EndlessPlayerView {
   research: ResearchLevels;
   active: ActiveResearch | null;
@@ -93,6 +121,8 @@ export interface EndlessPlayerView {
   garrisons: Garrison[];
   /** Zásobovací cesty. */
   roads: SupplyRoad[];
+  /** Úkoly, události a jejich vlivy. */
+  steward: Stewardship;
 }
 
 /**

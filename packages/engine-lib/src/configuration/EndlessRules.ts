@@ -275,7 +275,8 @@ export function economyFactor(player: PlayerLike): number {
   return (
     (eraGoldFactor(player) *
       warGoldFactor(player) *
-      unrestGoldFactor(player.unrest())) /
+      unrestGoldFactor(player.unrest()) *
+      modifierGoldFactor(player)) /
     (1 + a.goldPenaltyPerOverextension * Math.max(0, player.overextension()))
   );
 }
@@ -392,6 +393,15 @@ export function roadCost(lengthTiles: number): bigint {
   return BigInt(Math.round(r.goldBase + r.goldPerTile * lengthTiles));
 }
 
+/** Cena stavby v nekonečném režimu podle počtu už postavených (lineárně). */
+export function endlessStructureCost(
+  type: "City" | "Factory" | "Port" | "DefensePost",
+  numUnits: number,
+): number {
+  const c = ENDLESS.structures[type];
+  return Math.min(c.max, c.base + numUnits * c.step);
+}
+
 /** Dosah zásobování kolem cesty (v dlaždicích, podle velikosti mapy). */
 export function roadRange(player: PlayerLike, numLandTiles: number): number {
   return (
@@ -399,4 +409,112 @@ export function roadRange(player: PlayerLike, numLandTiles: number): number {
     mapScale(numLandTiles) *
     (1 + researchBonus(player, "logistics"))
   );
+}
+
+// ---------------------------------------------------------------------------
+// Správa země: úkoly státu a události s rozhodnutím (endless.json goals,
+// events). Engine je vyhodnocuje, panel Říše z nich kreslí totéž.
+// ---------------------------------------------------------------------------
+
+export type GoalKind =
+  | "units"
+  | "levels"
+  | "depositFactories"
+  | "research"
+  | "gdp"
+  | "era";
+
+export interface GoalData {
+  id: string;
+  kind: GoalKind;
+  unit?: string;
+  target: number;
+  reward: number;
+}
+
+export interface EventChoiceData {
+  id: string;
+  goldMinutes?: number;
+  unrest?: number;
+  modifier?: { gold: number; ticks: number };
+  troops?: number;
+  research?: number;
+}
+
+export interface EventData {
+  id: string;
+  requires?: "factory" | "airport" | "research";
+  place?: boolean;
+  choices: EventChoiceData[];
+}
+
+export const GOALS = ENDLESS.goals.list as GoalData[];
+export const EVENTS = ENDLESS.events.list as EventData[];
+
+/** Úkol na pozici index; po konci seznamu opakovaný cíl HDP. */
+export function goalAt(index: number): GoalData {
+  if (index < GOALS.length) return GOALS[index];
+  let lastGdp = 0;
+  for (const g of GOALS) if (g.kind === "gdp") lastGdp = g.target;
+  const k = index - GOALS.length + 1;
+  const target =
+    Math.round((lastGdp * pow(ENDLESS.goals.repeat.growth, k)) / 1000) * 1000;
+  return {
+    id: "gdp_more",
+    kind: "gdp",
+    target,
+    reward: Math.round(target * ENDLESS.goals.repeat.rewardMinutes),
+  };
+}
+
+/** Hráč, na kterém se měří úkoly (engine Player i klientský PlayerView). */
+export interface GoalSubject extends PlayerLike {
+  gdp(): number;
+}
+
+/** Kolik z cíle úkolu už hráč má (porovnává se s goal.target). */
+export function goalProgress(
+  player: GoalSubject,
+  goal: GoalData,
+  isDeposit: (tile: number) => boolean,
+): number {
+  const built = (type: string) =>
+    player.units(type as UnitType).filter((u) => !u.isUnderConstruction());
+  switch (goal.kind) {
+    case "units":
+      return built(goal.unit ?? "").length;
+    case "levels":
+      return built(goal.unit ?? "").reduce((sum, u) => sum + u.level(), 0);
+    case "depositFactories":
+      return built(UnitType.Factory).filter((u) => isDeposit(u.tile())).length;
+    case "research":
+      return totalResearch(player);
+    case "gdp":
+      return Math.floor(player.gdp());
+    case "era":
+      return player.era();
+  }
+}
+
+export function eventData(id: string): EventData | undefined {
+  return EVENTS.find((e) => e.id === id);
+}
+
+/** Zlato z volby (záporné = cena): goldMinutes × HDP, aspoň minGdp. */
+export function choiceGold(
+  player: GoalSubject,
+  choice: EventChoiceData,
+): number {
+  const minutes = choice.goldMinutes ?? 0;
+  if (minutes === 0) return 0;
+  return Math.round(minutes * Math.max(player.gdp(), ENDLESS.events.minGdp));
+}
+
+/** Násobič příjmu z dočasných vlivů událostí. */
+export function modifierGoldFactor(player: PlayerLike): number {
+  const mods = player.stewardship?.().modifiers;
+  if (mods === undefined) return 1;
+  let f = 1;
+  for (const m of mods) f *= m.gold;
+  return f;
 }

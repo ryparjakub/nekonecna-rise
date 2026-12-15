@@ -11,6 +11,11 @@ const OWNER_MASK = 0xfff;
 
 export interface ComputePlayerStatusOptions {
   /**
+   * Hide the alliance icon over allies (endless mode: almost everyone is
+   * allied, so the icon is noise). Alliance requests stay visible.
+   */
+  hideAlliances?: boolean;
+  /**
    * Local player smallID for computing relative flags. Omit (or set to 0)
    * for replay mode — relative flags will all be false.
    */
@@ -138,7 +143,8 @@ export function computePlayerStatus(
     // Flags which are only meaningful when there's a local player,
     // and we're not looking at the local player itself.
     if (localPlayer !== undefined && sid !== localPlayerSmallID) {
-      alliance = localPlayer.allies.includes(sid);
+      alliance =
+        opts.hideAlliances !== true && localPlayer.allies.includes(sid);
       allianceReq = ps.outgoingAllianceRequests.includes(localPlayerID);
       target = opts.isTransitiveTarget
         ? opts.isTransitiveTarget(sid)

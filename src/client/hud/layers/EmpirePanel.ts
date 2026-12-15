@@ -50,6 +50,7 @@ import { GameView, PlayerView } from "../../view";
 import { DragLineTool } from "../DragLineTool";
 import { EndlessIconName, icon } from "../EndlessIcons";
 import { introSeen, showIntro } from "../EndlessIntro";
+import { renderGoalRow, updateEventCard } from "../StewardshipUI";
 import { supplyLens } from "../SupplyLens";
 
 type DragTool = "fortify" | "road";
@@ -128,6 +129,9 @@ export class EmpirePanel extends LitElement implements Controller {
     if (!this.introChecked && !this.game.inSpawnPhase()) {
       this.introChecked = true;
       if (!introSeen() && this.me() !== null) showIntro();
+    }
+    if (!this.game.inSpawnPhase()) {
+      updateEventCard(this.game, this.me(), this.eventBus, (t) => this.goTo(t));
     }
   }
 
@@ -212,8 +216,10 @@ export class EmpirePanel extends LitElement implements Controller {
         @click=${this.tipOff}
         data-revision=${this.revision}
       >
-        ${this.renderEconomy(me)} ${this.renderMeters(me, view)}
-        ${this.renderActions(me, view)} ${this.renderTools(me, view)}
+        ${this.renderEconomy(me)}
+        ${renderGoalRow(this.game, me, (t) => this.tipOn(t), this.tipOff)}
+        ${this.renderMeters(me, view)} ${this.renderActions(me, view)}
+        ${this.renderTools(me, view)}
         ${this.garrisonOpen ? this.renderGarrisons(me, view) : nothing}
       </div>
       ${this.treeOpen ? this.renderTree(me) : nothing} ${this.renderTooltip()}

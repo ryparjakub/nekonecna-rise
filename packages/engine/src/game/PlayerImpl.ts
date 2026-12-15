@@ -6,6 +6,7 @@ import {
   ResearchLevels,
   Garrison,
   SecessionRisk,
+  Stewardship,
   SupplyRoad,
 } from "@openfront/engine-api/game/Endless";
 import { TileRef } from "@openfront/engine-api/game/GameMap";
@@ -242,6 +243,12 @@ export class PlayerImpl implements Player {
   private _risks: SecessionRisk[] = [];
   private _coreCountry = 0;
   private _garrisons: Garrison[] = [];
+  private _steward: Stewardship = {
+    goal: 0,
+    event: null,
+    nextEventAt: -1,
+    modifiers: [],
+  };
   private _roads: SupplyRoad[] = [];
   /** Poslední pohled pro klienta; nový objekt jen při viditelné změně. */
   private _endlessView: EndlessPlayerView | null = null;
@@ -924,6 +931,20 @@ export class PlayerImpl implements Player {
     this._endlessView = null;
   }
 
+  stewardship(): Stewardship {
+    return this._steward;
+  }
+
+  setStewardship(steward: Stewardship): void {
+    this._steward = {
+      goal: steward.goal,
+      event: steward.event ? { ...steward.event } : null,
+      nextEventAt: steward.nextEventAt,
+      modifiers: steward.modifiers.map((m) => ({ ...m })),
+    };
+    this._endlessView = null;
+  }
+
   roads(): readonly SupplyRoad[] {
     return this._roads;
   }
@@ -989,6 +1010,7 @@ export class PlayerImpl implements Player {
       coreCountry: this._coreCountry,
       garrisons: this._garrisons,
       roads: this._roads,
+      steward: this._steward,
     };
     return this._endlessView;
   }
@@ -2311,6 +2333,14 @@ export class PlayerImpl implements Player {
           (g) => [g.tile, g.radius, g.troops] as [number, number, number],
         ),
         roads: this._roads.map((r) => [r.a, r.b] as [number, number]),
+        steward: {
+          goal: this._steward.goal,
+          event: this._steward.event ? { ...this._steward.event } : null,
+          nextEventAt: this._steward.nextEventAt,
+          modifiers: this._steward.modifiers.map(
+            (m) => [m.id, m.gold, m.until] as [string, number, number],
+          ),
+        },
       },
       // Never assigned until the first PlayerExecution tick; keep that apart
       // from an explicit null.
@@ -2420,6 +2450,17 @@ export class PlayerImpl implements Player {
       troops,
     }));
     this._roads = (e?.roads ?? []).map(([a, b]) => ({ a, b }));
+    const st = e?.steward;
+    this._steward = {
+      goal: st?.goal ?? 0,
+      event: st?.event ? { ...st.event } : null,
+      nextEventAt: st?.nextEventAt ?? -1,
+      modifiers: (st?.modifiers ?? []).map(([id, gold, until]) => ({
+        id,
+        gold,
+        until,
+      })),
+    };
     this._endlessView = null;
     this.lastSentUpdate = undefined;
     const box = s.largestClusterBoundingBox;
@@ -2522,6 +2563,20 @@ export const PlayerSnapshot = snapshotType({
         coreCountry: zInt().optional(),
         garrisons: z.array(z.tuple([zInt(), zNum(), zNum()])).optional(),
         roads: z.array(z.tuple([zInt(), zInt()])).optional(),
+        steward: z
+          .object({
+            goal: zInt(),
+            event: z
+              .object({
+                id: z.string(),
+                tile: zInt().nullable(),
+                expiresAt: zInt(),
+              })
+              .nullable(),
+            nextEventAt: zInt(),
+            modifiers: z.array(z.tuple([z.string(), zNum(), zInt()])),
+          })
+          .optional(),
       })
       .nullable(),
     largestClusterBoundingBox: z

@@ -16,6 +16,7 @@ import { Config } from "@openfront/engine-lib/configuration/Config";
 import {
   economyFactor,
   ENDLESS,
+  endlessStructureCost,
   engineeringFactor,
   researchBonus,
 } from "@openfront/engine-lib/configuration/EndlessRules";
@@ -371,7 +372,10 @@ export class EngineConfig extends Config {
         );
       case UnitType.Port:
         return this.costWrapper(
-          (numUnits: number) => Math.min(1_000_000, pow2(numUnits) * 125_000),
+          (numUnits: number) =>
+            this.isEndless()
+              ? endlessStructureCost("Port", numUnits)
+              : Math.min(1_000_000, pow2(numUnits) * 125_000),
           UnitType.Port,
           UnitType.Factory,
         );
@@ -409,7 +413,10 @@ export class EngineConfig extends Config {
         );
       case UnitType.DefensePost:
         return this.costWrapper(
-          (numUnits: number) => Math.min(250_000, (numUnits + 1) * 50_000),
+          (numUnits: number) =>
+            this.isEndless()
+              ? endlessStructureCost("DefensePost", numUnits)
+              : Math.min(250_000, (numUnits + 1) * 50_000),
           UnitType.DefensePost,
         );
       case UnitType.SAMLauncher:
@@ -419,12 +426,18 @@ export class EngineConfig extends Config {
         );
       case UnitType.City:
         return this.costWrapper(
-          (numUnits: number) => Math.min(1_000_000, pow2(numUnits) * 125_000),
+          (numUnits: number) =>
+            this.isEndless()
+              ? endlessStructureCost("City", numUnits)
+              : Math.min(1_000_000, pow2(numUnits) * 125_000),
           UnitType.City,
         );
       case UnitType.Factory:
         return this.costWrapper(
-          (numUnits: number) => Math.min(1_000_000, pow2(numUnits) * 125_000),
+          (numUnits: number) =>
+            this.isEndless()
+              ? endlessStructureCost("Factory", numUnits)
+              : Math.min(1_000_000, pow2(numUnits) * 125_000),
           UnitType.Factory,
           UnitType.Port,
         );
@@ -479,7 +492,10 @@ export class EngineConfig extends Config {
   }
 
   private startingGoldFor(playerInfo: PlayerInfo): Gold {
-    const base = BigInt(this._gameConfig.startingGold ?? 0);
+    const base = BigInt(
+      this._gameConfig.startingGold ??
+        (this.isEndless() ? ENDLESS.structures.startingGold : 0),
+    );
     const hc = this._gameConfig.hostCheats;
     if (hc?.startingGold && playerInfo.isLobbyCreator) {
       return base + BigInt(hc.startingGold);

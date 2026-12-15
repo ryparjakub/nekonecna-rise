@@ -558,6 +558,7 @@ export class GameView implements GameLike {
       tileState: this._map.tileStateBuffer(),
       tick: gu.tick,
       allianceDuration: this._config.allianceDuration(),
+      hideAlliances: this._config.gameConfig?.()?.endless === true,
       isTransitiveTarget: (sid) =>
         (this._markedPlayers?.has(sid) ?? false) ||
         (this._myPlayer?.hasTransitiveTarget(sid) ?? false),

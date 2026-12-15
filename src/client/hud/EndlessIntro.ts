@@ -9,6 +9,7 @@ const SEEN_KEY = "nekonecna-rise:intro-seen";
 
 const TIPS: { icon: EndlessIconName; color: string; key: string }[] = [
   { icon: "crown", color: "text-amber-300", key: "goal" },
+  { icon: "goal", color: "text-sky-300", key: "tasks" },
   { icon: "supply", color: "text-emerald-300", key: "supply" },
   { icon: "unrest", color: "text-red-300", key: "unrest" },
   { icon: "taxation", color: "text-yellow-300", key: "minerals" },

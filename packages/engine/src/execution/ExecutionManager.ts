@@ -33,6 +33,7 @@ import { QuickChatExecution } from "./QuickChatExecution";
 import { ResearchExecution } from "./ResearchExecution";
 import { RetreatExecution } from "./RetreatExecution";
 import { SpawnExecution } from "./SpawnExecution";
+import { EventChoiceExecution } from "./StewardshipExecution";
 import { TargetPlayerExecution } from "./TargetPlayerExecution";
 import { TransportShipExecution } from "./TransportShipExecution";
 import { TribeSpawner } from "./TribeSpawner";
@@ -137,6 +138,8 @@ export class Executor {
         return new CalmUnrestExecution(player);
       case "garrison":
         return new GarrisonExecution(player, intent.tile, intent.troops);
+      case "event_choice":
+        return new EventChoiceExecution(player, intent.choice);
       case "drag_tool":
         return new DragToolExecution(
           player,

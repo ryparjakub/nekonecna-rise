@@ -187,6 +187,18 @@ describe("computePlayerStatus — live mode (localPlayerSmallID set)", () => {
     expect(status.get(2)?.alliance).toBe(true);
   });
 
+  it("hideAlliances: allies get no alliance icon", () => {
+    const players = playersMap(
+      ps({ smallID: 1, allies: [2] }), // me
+      ps({ smallID: 2 }),
+    );
+    const status = computePlayerStatus(players, unitsMap(), {
+      localPlayerSmallID: 1,
+      hideAlliances: true,
+    });
+    expect(status.get(2)?.alliance ?? false).toBe(false);
+  });
+
   it("target: local has them in targets → target true", () => {
     const players = playersMap(
       ps({ smallID: 1, targets: [2] }), // me
